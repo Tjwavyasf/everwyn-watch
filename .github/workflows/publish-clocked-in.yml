@@ -6,6 +6,7 @@ on:
       - 'warehouse-showdown/**'
       - 'clocked-in/**'
       - 'dead-wave/**'
+      - 'creator-hub/**'
       - '.github/workflows/publish-clocked-in.yml'
   workflow_dispatch:
 permissions:
@@ -31,6 +32,8 @@ jobs:
           cp clocked-in/index.html _site/index.html
           mkdir -p _site/dead-wave
           cp -r dead-wave/. _site/dead-wave/
+          mkdir -p _site/creator-hub
+          cp -r creator-hub/. _site/creator-hub/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

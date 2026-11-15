@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["leaderboard-site/**", "warehouse-showdown/**", "dead-wave/**", ".github/workflows/leaderboard.yml"]
+    paths: ["leaderboard-site/**", "warehouse-showdown/**", "dead-wave/**", "creator-hub/**", ".github/workflows/leaderboard.yml"]
 
 permissions:
   contents: read
@@ -52,6 +52,8 @@ jobs:
           cp warehouse-showdown/index.html leaderboard-site/clocked-in/index.html
           mkdir -p leaderboard-site/dead-wave
           cp -r dead-wave/. leaderboard-site/dead-wave/
+          mkdir -p leaderboard-site/creator-hub
+          cp -r creator-hub/. leaderboard-site/creator-hub/
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.fetch.outputs.ok == 'true'
