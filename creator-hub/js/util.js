@@ -4,7 +4,7 @@ export const PLATFORMS = {
   youtube:   { label: 'YouTube',   color: 'var(--youtube)',   follower: 'subscribers' },
   instagram: { label: 'Instagram', color: 'var(--instagram)', follower: 'followers' },
   facebook:  { label: 'Facebook',  color: 'var(--facebook)',  follower: 'followers' },
-  tiktok:    { label: 'TikTok',    color: 'var(--ink-2)',     follower: 'followers' },
+  tiktok:    { label: 'TikTok',    color: 'var(--tiktok)',     follower: 'followers' },
   x:         { label: 'X',         color: 'var(--ink-2)',     follower: 'followers' },
 };
 

@@ -175,8 +175,30 @@ export const youtube = {
     });
     const uploadUrl = start.headers.get('Location');
     if (!uploadUrl) throw new Error('YouTube did not return an upload address.');
-    const res = await xhrSend({ method: 'PUT', url: uploadUrl, headers: { 'Content-Type': job.file.type }, body: job.file, onProgress });
-    return { url: `https://youtu.be/${res.id}`, id: res.id };
+    const res = await xhrSend({ method: 'PUT', url: uploadUrl, headers: { 'Content-Type': job.file.type }, body: job.file, onProgress: f => onProgress?.(f * (job.thumbnail ? 0.95 : 1)) });
+    let note = '';
+    if (job.thumbnail) {
+      try { await youtube.setThumbnail(res.id, job.thumbnail); note = 'with your thumbnail'; }
+      catch (e) { note = `but the thumbnail didn't go up: ${e.message}`; }
+    }
+    onProgress?.(1);
+    return { url: `https://youtu.be/${res.id}`, id: res.id, note };
+  },
+
+  /** Custom thumbnail: JPG/PNG up to 2 MB. The channel must be phone-verified on YouTube. */
+  async setThumbnail(videoId, image) {
+    if (image.size > 2 * 1024 * 1024) throw new Error('Thumbnail must be under 2 MB.');
+    try {
+      const r = await authed(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`, {
+        method: 'POST', headers: { 'Content-Type': image.type || 'image/jpeg' }, body: image,
+      });
+      const j = await r.json();
+      return j.items?.[0]?.maxres?.url || j.items?.[0]?.high?.url || j.items?.[0]?.medium?.url || null;
+    } catch (e) {
+      if (/permission|forbidden|not.*allowed|verify/i.test(e.message))
+        throw new Error('YouTube only allows custom thumbnails on verified channels. Verify yours at youtube.com/verify (takes a minute with your phone number), then try again.');
+      throw e;
+    }
   },
 
   /**

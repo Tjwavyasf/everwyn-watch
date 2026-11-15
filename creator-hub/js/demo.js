@@ -74,7 +74,7 @@ function makePosts(platform, r, count, base, { video = true, spacing = 2.3 } = {
 }
 
 function thumbFor(platform, i) {
-  const hues = { youtube: 18, instagram: 160, facebook: 214 };
+  const hues = { youtube: 18, instagram: 160, facebook: 214, tiktok: 45 };
   const h = (hues[platform] + i * 37) % 360;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},55%,45%)"/><stop offset="1" stop-color="hsl(${(h + 50) % 360},60%,22%)"/></linearGradient></defs><rect width="160" height="90" fill="url(#g)"/><circle cx="${40 + (i * 23) % 80}" cy="${30 + (i * 13) % 30}" r="${14 + (i % 4) * 5}" fill="rgba(255,255,255,.18)"/><text x="10" y="80" font-family="sans-serif" font-weight="800" font-size="14" fill="rgba(255,255,255,.85)">#${i + 1}</text></svg>`;
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
@@ -124,7 +124,7 @@ const cache = {};
 export function demoLoad(platform, days) {
   const key = platform + days;
   if (cache[key]) return structuredClone(cache[key]);
-  const seed = { youtube: 11, instagram: 23, facebook: 37 }[platform];
+  const seed = { youtube: 11, instagram: 23, facebook: 37, tiktok: 51 }[platform];
   const r = rng(seed);
   let data;
   if (platform === 'youtube') {
@@ -146,6 +146,14 @@ export function demoLoad(platform, days) {
     data.account.followerHistory = followerHistory(r, days, 21300, 60);
     data.daily = daily(r, days, 1900, posts);
     data.comments = makeComments(r, posts, 18);
+  } else if (platform === 'tiktok') {
+    const posts = makePosts('tiktok', r, 45, 22000, { spacing: 1.4 });
+    data = {
+      account: { platform, id: 'demo-tt', name: 'yourchannel', handle: '@yourchannel', avatar: null, followers: 35200, url: '#' },
+      posts, dailyLabel: 'views', comments: [], commentsUnsupported: true,
+    };
+    data.account.followerHistory = followerHistory(r, days, 35200, 140);
+    data.daily = daily(r, days, 4200, posts);
   } else {
     const posts = makePosts('facebook', r, 24, 3200, { spacing: 3 });
     data = {

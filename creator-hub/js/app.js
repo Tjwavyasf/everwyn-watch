@@ -5,10 +5,13 @@ import { scorePosts, bestWorst, explainIndex, compareBestWorst, analyzeRetention
 import { demoLoad, demoRetention, demoNiche } from './demo.js';
 import { youtube } from './youtube.js';
 import { facebook, instagram, meta } from './meta.js';
+import { tiktok } from './tiktok.js';
+import { thumbnailEditor } from './thumbs.js';
+import { takeOAuthReturn, redirectUri } from './helper.js';
 
-const PROVIDERS = { youtube, instagram, facebook };
-const DIRECT = ['youtube', 'instagram', 'facebook'];
-const SHARE_ONLY = ['tiktok', 'x'];
+const PROVIDERS = { youtube, instagram, facebook, tiktok };
+const DIRECT = ['youtube', 'instagram', 'facebook', 'tiktok'];
+const SHARE_ONLY = ['x'];
 const NICHE_TTL = 12 * 3600000;
 
 const state = {
@@ -307,6 +310,11 @@ async function viewVideoDetail(main) {
           ${p.saves ? stat('Saves', p.saves) : ''}
         </div>
         ${p.url && p.url !== '#' ? `<p><a href="${esc(p.url)}" target="_blank" rel="noopener">Open on ${PLATFORMS[p.platform].label} ↗</a></p>` : ''}
+        ${p.platform === 'youtube' ? `<details id="thumb-change"><summary>Change thumbnail</summary>
+          <div id="detail-thumb" style="margin-top:10px"></div>
+          <button class="btn small primary" id="thumb-upload" style="margin-top:10px" disabled>Upload to YouTube</button>
+          <div class="how" style="margin-top:6px">Your channel must be verified at youtube.com/verify to use custom thumbnails.</div>
+        </details>` : ''}
       </div>
       <div class="card">
         <div class="card-head"><h3>Where viewers drop off</h3></div>
@@ -316,10 +324,27 @@ async function viewVideoDetail(main) {
     </div>
     <div class="card pad0" style="margin-top:14px">
       <div class="card-head" style="padding:16px 16px 0"><h3>Comments on this ${p.isVideo ? 'video' : 'post'}</h3></div>
-      <div id="vcomments">${comments.map(c => commentRow(c, true)).join('') || '<div class="empty">No comments loaded for this one.</div>'}</div>
+      <div id="vcomments">${comments.map(c => commentRow(c, true)).join('') || `<div class="empty">${plat.commentsUnsupported ? "TikTok doesn't let apps read comments. Check them in the TikTok app." : 'No comments loaded for this one.'}</div>`}</div>
     </div>`;
   $('#back').onclick = () => { state.video = null; render(); };
   bindReplies(main);
+  const dt = $('#detail-thumb', main);
+  if (dt) {
+    let picked = null;
+    const up = $('#thumb-upload', main);
+    thumbnailEditor(dt, { title: p.title, onChange: f => { picked = f; up.disabled = !f; } });
+    up.onclick = async () => {
+      up.disabled = true; up.textContent = 'Uploading…';
+      try {
+        let url = null;
+        if (!state.demo) url = await youtube.setThumbnail(p.id, picked);
+        p.thumb = url ? `${url}?v=${Date.now()}` : URL.createObjectURL(picked);
+        $$('.thumb', main)[0].style.backgroundImage = `url('${p.thumb}')`;
+        toast(state.demo ? 'Sample mode: thumbnail not actually uploaded' : 'Thumbnail updated on YouTube');
+        up.textContent = 'Uploaded ✓';
+      } catch (e) { toast(e.message, 7000); up.disabled = false; up.textContent = 'Upload to YouTube'; }
+    };
+  }
   if (!canRetention) return;
 
   try {
@@ -357,7 +382,7 @@ function viewComments(main) {
   const shown = lists[state.commentFilter];
   main.innerHTML = `${demoBanner()}${errors()}
     <h2>Comments</h2>
-    <p class="sub">Every account's comments in one inbox. Reply right here.</p>
+    <p class="sub">Every account's comments in one inbox. Reply right here.${loaded().some(p => state.data[p].commentsUnsupported) ? " TikTok doesn't let apps read comments, so check those in the TikTok app." : ''}</p>
     <div class="filters">
       <div class="seg">${[['needs', `Needs reply (${lists.needs.length})`], ['questions', `Questions (${lists.questions.length})`], ['all', 'All']].map(([k, l]) => `<button data-cf="${k}" class="${state.commentFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="seg">${['all', ...plats].map(p => `<button data-cp="${p}" class="${state.commentPlat === p ? 'on' : ''}">${p === 'all' ? 'All' : PLATFORMS[p].label}</button>`).join('')}</div>
@@ -460,18 +485,27 @@ function viewTiming(main) {
 
 // ---------------- Post ----------------
 let draftFile = null;
+let thumbFile = null, thumbFrameSec = null;
+
+// direct = posts through the platform's API; share = phone share sheet; off = needs connecting
+function postMode(p) {
+  if (SHARE_ONLY.includes(p)) return 'share';
+  if (state.demo || PROVIDERS[p].isConnected()) return 'direct';
+  return p === 'tiktok' || p === 'instagram' ? 'share' : 'off';
+}
+
 function viewPost(main) {
   const d = store.get('draft', {});
   const tm = timing();
-  const targets = store.get('targets', { youtube: true, instagram: true, facebook: true, tiktok: true, x: true });
-  const ready = p => state.demo || PROVIDERS[p].isConnected();
+  const targets = { youtube: true, instagram: true, facebook: true, tiktok: true, x: true, ...store.get('targets', {}) };
   const how = {
-    youtube: 'Uploads directly',
-    facebook: 'Posts directly to your Page',
-    instagram: 'Posts directly as a Reel (video only)',
-    tiktok: 'Opens your phone\'s share sheet with the video, caption copied',
-    x: 'Opens your phone\'s share sheet with the video, caption copied',
+    youtube: { direct: 'Uploads directly, with your thumbnail', off: 'Connect YouTube to post here' },
+    facebook: { direct: 'Posts directly to your Page', off: 'Connect Facebook to post here' },
+    instagram: { direct: 'Posts directly as a Reel (photos use the share sheet)', share: "Opens your phone's share sheet with the video, caption copied · connect Instagram to post directly" },
+    tiktok: { direct: 'Uploads directly to TikTok', share: "Opens your phone's share sheet with the video, caption copied · connect TikTok to post directly" },
+    x: { share: "Opens your phone's share sheet with the video, caption copied" },
   };
+  const isVideo = draftFile?.type.startsWith('video/');
   main.innerHTML = `${demoBanner()}
     <h2>Post everywhere</h2>
     <p class="sub">One video, one caption, every account.</p>
@@ -497,25 +531,34 @@ function viewPost(main) {
         </div>
       </div>
       <div class="grid" style="gap:10px">
-        ${[...DIRECT, ...SHARE_ONLY].map(p => `
-          <div class="target ${targets[p] ? '' : 'off'}" data-target="${p}">
-            <label class="check"><input type="checkbox" data-tcheck="${p}" ${targets[p] ? 'checked' : ''} ${DIRECT.includes(p) && !ready(p) ? 'disabled' : ''}> ${icon(p, 20)} ${PLATFORMS[p].label}
-              ${DIRECT.includes(p) && !ready(p) ? '<a href="#" data-go="settings" class="small" style="margin-left:auto">Connect</a>' : ''}</label>
-            <div class="how">${how[p]}</div>
-            ${p === 'youtube' ? `<div class="extra"><label class="field">Visibility<select id="yt-privacy"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select></label><label class="check"><input type="checkbox" id="yt-kids"> Made for kids</label></div>` : ''}
-          </div>`).join('')}
+        ${[...DIRECT, ...SHARE_ONLY].map(p => {
+          const m = postMode(p);
+          return `
+          <div class="target ${targets[p] && m !== 'off' ? '' : 'off'}" data-target="${p}">
+            <label class="check"><input type="checkbox" data-tcheck="${p}" data-mode="${m}" ${targets[p] && m !== 'off' ? 'checked' : ''} ${m === 'off' ? 'disabled' : ''}> ${icon(p, 20)} ${PLATFORMS[p].label}
+              ${m !== 'direct' && !SHARE_ONLY.includes(p) ? '<a href="#" data-go="settings" class="small" style="margin-left:auto">Connect</a>' : ''}</label>
+            <div class="how">${how[p][m] || ''}</div>
+            ${p === 'youtube' && m === 'direct' ? `<div class="extra">
+              <label class="field">Visibility<select id="yt-privacy"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option></select></label>
+              <label class="check"><input type="checkbox" id="yt-kids"> Made for kids</label>
+              <div><div style="font-weight:700;font-size:13px;color:var(--ink-2);margin-bottom:6px">Thumbnail</div><div id="yt-thumb"></div>
+              <div class="how" style="margin-top:6px">Custom thumbnails need a verified YouTube channel (youtube.com/verify).</div></div>
+            </div>` : ''}
+            ${p === 'tiktok' && m === 'direct' ? `<div class="extra" id="tt-extra">${tiktokOptionsHtml()}</div>` : ''}
+          </div>`;
+        }).join('')}
         <button class="btn primary" id="go" style="padding:14px">Post</button>
         <div class="card" id="results" hidden></div>
       </div>
     </div>`;
 
   const file = $('#file', main);
-  file.onchange = () => { draftFile = file.files[0] || null; saveDraft(); viewPost(main); };
-  const clear = $('#clear-file', main); if (clear) clear.onclick = e => { e.preventDefault(); draftFile = null; viewPost(main); };
+  file.onchange = () => { draftFile = file.files[0] || null; thumbFile = null; thumbFrameSec = null; saveDraft(); viewPost(main); };
+  const clear = $('#clear-file', main); if (clear) clear.onclick = e => { e.preventDefault(); draftFile = null; thumbFile = null; thumbFrameSec = null; viewPost(main); };
   ['title', 'caption', 'tags'].forEach(id => $('#' + id, main).oninput = saveDraft);
   $('#add-hashtags', main).onchange = saveDraft;
   $$('[data-tcheck]', main).forEach(c => c.onchange = () => {
-    const t = store.get('targets', targets); t[c.dataset.tcheck] = c.checked; store.set('targets', t);
+    const t = store.get('targets', {}); t[c.dataset.tcheck] = c.checked; store.set('targets', t);
     c.closest('.target').classList.toggle('off', !c.checked);
   });
   let when = 'now';
@@ -526,10 +569,53 @@ function viewPost(main) {
   });
   const best = $('#use-best', main);
   if (best) best.onclick = () => { $('#when-at', main).value = localInput(new Date(tm.next.date.getTime() - 30 * 60000)); };
+
+  const thumbRoot = $('#yt-thumb', main);
+  if (thumbRoot) {
+    thumbnailEditor(thumbRoot, {
+      videoFile: isVideo ? draftFile : null, title: d.title,
+      onChange: (f, info) => { thumbFile = f; thumbFrameSec = info.frameSec ?? null; const n = $('#tt-cover-note', main); if (n) n.hidden = thumbFrameSec == null; },
+    });
+  }
+  if ($('#tt-extra', main)) { if (state.demo) bindTikTokOptions(main); else loadTikTokCreator(main); }
   $('#go', main).onclick = () => publishAll(main, when === 'later' ? $('#when-at', main).value : null);
   bindGo(main);
 }
 
+// TikTok requires apps to show who is posting, let the creator pick privacy (no default),
+// leave interactions off until switched on, and show the music usage notice.
+function tiktokOptionsHtml(info) {
+  const privacyNames = { PUBLIC_TO_EVERYONE: 'Everyone', MUTUAL_FOLLOW_FRIENDS: 'Friends', FOLLOWER_OF_CREATOR: 'Followers', SELF_ONLY: 'Only me' };
+  const opts = info?.privacy_level_options || (state.demo ? Object.keys(privacyNames) : []);
+  return `
+    <div class="small" id="tt-who">${info ? `Posting as <b>${esc(info.creator_nickname || info.creator_username)}</b>` : state.demo ? 'Posting as <b>yourchannel</b>' : 'Checking your TikTok account…'}</div>
+    <label class="field">How<select id="tt-mode"><option value="draft">Send to my TikTok drafts (add sounds, then post in the app)</option><option value="direct">Post straight to my profile</option></select></label>
+    <div id="tt-direct-opts" hidden style="display:grid;gap:10px">
+      <label class="field">Who can watch<select id="tt-privacy"><option value="">Choose…</option>${opts.map(o => `<option value="${o}">${privacyNames[o] || o}</option>`).join('')}</select></label>
+      <label class="check"><input type="checkbox" id="tt-comments" ${info?.comment_disabled ? 'disabled' : ''}> Allow comments</label>
+      <label class="check"><input type="checkbox" id="tt-duet" ${info?.duet_disabled ? 'disabled' : ''}> Allow Duet</label>
+      <label class="check"><input type="checkbox" id="tt-stitch" ${info?.stitch_disabled ? 'disabled' : ''}> Allow Stitch</label>
+      <div class="how" id="tt-cover-note" ${thumbFrameSec == null ? 'hidden' : ''}>Cover uses the frame you picked for the YouTube thumbnail.</div>
+      <div class="consent">By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.</div>
+    </div>
+    ${info?.max_video_post_duration_sec ? `<div class="how">Longest video allowed: ${fmtDur(info.max_video_post_duration_sec)}</div>` : ''}`;
+}
+function bindTikTokOptions(main) {
+  const mode = $('#tt-mode', main); if (!mode) return;
+  const sync = () => { $('#tt-direct-opts', main).hidden = mode.value !== 'direct'; store.set('tt-mode', mode.value); };
+  mode.value = store.get('tt-mode', 'draft');
+  mode.onchange = sync; sync();
+}
+async function loadTikTokCreator(main) {
+  bindTikTokOptions(main);
+  try {
+    const info = await tiktok.creatorInfo();
+    const box = $('#tt-extra', main); if (!box) return;
+    box.innerHTML = tiktokOptionsHtml(info); bindTikTokOptions(main);
+  } catch (e) {
+    const who = $('#tt-who', main); if (who) who.textContent = `Couldn't reach TikTok: ${e.message}`;
+  }
+}
 function preview(f) {
   const url = URL.createObjectURL(f);
   return f.type.startsWith('video/') ? `<video src="${url}" controls playsinline muted></video>` : `<img src="${url}" alt="Selected photo">`;
@@ -542,16 +628,27 @@ const localInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).to
 
 async function publishAll(main, whenStr) {
   const d = store.get('draft', {});
-  const targets = $$('[data-tcheck]', main).filter(c => c.checked && !c.disabled).map(c => c.dataset.tcheck);
+  const checked = $$('[data-tcheck]', main).filter(c => c.checked && !c.disabled);
+  const targets = checked.map(c => c.dataset.tcheck);
+  const modeOf = Object.fromEntries(checked.map(c => [c.dataset.tcheck, c.dataset.mode]));
   if (!targets.length) return toast('Pick at least one account.');
   if (!draftFile && targets.some(t => t !== 'facebook' && t !== 'x')) return toast('Choose a video or photo first.');
   const publishAt = whenStr ? new Date(whenStr) : null;
   if (publishAt && publishAt < Date.now() + 10 * 60000) return toast('Schedule at least 10 minutes from now.');
+  const ttMode = $('#tt-mode', main)?.value || 'draft';
+  if (modeOf.tiktok === 'direct' && ttMode === 'direct' && !$('#tt-privacy', main)?.value) return toast('Choose who can watch on TikTok.');
   const tags = (d.tags || '').split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean);
   const hashCaption = d.addHashtags !== false && tags.length ? `${d.caption}\n\n${tags.map(t => '#' + t.replace(/\s+/g, '')).join(' ')}` : d.caption;
+  const isVideo = draftFile?.type.startsWith('video/');
   const job = {
     file: draftFile, title: d.title || (d.caption || '').split('\n')[0].slice(0, 100), description: d.caption || '', tags,
     privacy: $('#yt-privacy', main)?.value || 'public', madeForKids: $('#yt-kids', main)?.checked, publishAt,
+    thumbnail: thumbFile,
+    tiktok: {
+      mode: ttMode, privacy: $('#tt-privacy', main)?.value, allowComments: $('#tt-comments', main)?.checked,
+      allowDuet: $('#tt-duet', main)?.checked, allowStitch: $('#tt-stitch', main)?.checked,
+      coverMs: thumbFrameSec != null ? Math.round(thumbFrameSec * 1000) : 0,
+    },
   };
 
   const res = $('#results', main); res.hidden = false;
@@ -564,28 +661,32 @@ async function publishAll(main, whenStr) {
     if (html != null) { const extra = row.querySelector('.after') || Object.assign(document.createElement('div'), { className: 'after' }); extra.innerHTML = html; row.lastElementChild.appendChild(extra); }
   };
 
-  const direct = targets.filter(t => DIRECT.includes(t));
+  // Which go through the share sheet / a reminder instead of the API
+  const viaShare = t => modeOf[t] === 'share'
+    || (t === 'instagram' && (publishAt || !isVideo))
+    || (t === 'tiktok' && (publishAt || !isVideo));
+  const direct = targets.filter(t => modeOf[t] === 'direct' && !viaShare(t));
   await Promise.all(direct.map(async t => {
     const tjob = { ...job, description: t === 'youtube' ? job.description : hashCaption };
-    if (publishAt && t === 'instagram') { set(t, 'Instagram can\'t be scheduled by apps — reminder below', 1); return; }
-    if (t === 'instagram' && !draftFile?.type.startsWith('video/')) { set(t, 'Photos go through Share below', 1); return; }
     try {
       set(t, 'Uploading…', 0.02);
       let out;
-      if (state.demo) { for (let i = 1; i <= 10; i++) { await new Promise(r => setTimeout(r, 160 + Math.random() * 120)); set(t, null, i / 10); } out = { url: '#' }; }
-      else out = await PROVIDERS[t].publish(tjob, f => set(t, `Uploading… ${Math.round(f * 100)}%`, f));
-      set(t, state.demo ? '✓ Done (sample mode, nothing was posted)' : `✓ ${publishAt ? 'Scheduled' : 'Posted'} · <a href="${esc(out.url)}" target="_blank" rel="noopener">open</a>`, 1);
+      if (state.demo) {
+        for (let i = 1; i <= 10; i++) { await new Promise(r => setTimeout(r, 160 + Math.random() * 120)); set(t, null, i / 10); }
+        out = { url: '#', note: t === 'youtube' && thumbFile ? 'with your thumbnail' : t === 'tiktok' && ttMode === 'draft' ? 'sent to your TikTok drafts' : '' };
+      } else out = await PROVIDERS[t].publish(tjob, f => set(t, `Uploading… ${Math.round(f * 100)}%`, f));
+      const note = out.note ? ` · ${esc(out.note)}` : '';
+      set(t, state.demo ? `✓ Done (sample mode, nothing was posted)${note}` : `✓ ${publishAt ? 'Scheduled' : 'Posted'}${note} · <a href="${esc(out.url)}" target="_blank" rel="noopener">open</a>`, 1);
     } catch (e) {
       set(t, `✗ ${esc(e.message)}`, 0);
-      if (t === 'instagram') set(t, null, null, `<button class="btn small" data-share="instagram">Share to Instagram instead</button>`);
+      if (t === 'instagram' || t === 'tiktok') set(t, null, null, `<button class="btn small" data-share="${t}">Share to ${PLATFORMS[t].label} instead</button>`);
     }
   }));
 
-  // Share-sheet platforms (+ Instagram when it can't be done directly)
-  const shareTargets = [...targets.filter(t => SHARE_ONLY.includes(t)), ...(targets.includes('instagram') && (publishAt || !draftFile?.type.startsWith('video/')) ? ['instagram'] : [])];
-  for (const t of shareTargets) {
-    if (publishAt) set(t, `Reminder for ${publishAt.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`, 1, `<button class="btn small" data-ics="${t}">Add reminder to calendar</button> <button class="btn small" data-share="${t}">Share now instead</button>`);
-    else set(t, 'Ready. Tap to open the app', 1, `<button class="btn small primary" data-share="${t}">Share to ${PLATFORMS[t].label}</button>`);
+  for (const t of targets.filter(viaShare)) {
+    const why = modeOf[t] === 'direct' && publishAt ? `${PLATFORMS[t].label} can't be scheduled by apps. ` : modeOf[t] === 'direct' && !isVideo ? 'Photos go through the share sheet. ' : '';
+    if (publishAt) set(t, `${why}Reminder for ${publishAt.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`, 1, `<button class="btn small" data-ics="${t}">Add reminder to calendar</button> <button class="btn small" data-share="${t}">Share now instead</button>`);
+    else set(t, `${why}Ready. Tap to open the app`, 1, `<button class="btn small primary" data-share="${t}">Share to ${PLATFORMS[t].label}</button>`);
   }
   $$('[data-share]', res).forEach(b => b.onclick = () => shareTo(b.dataset.share, hashCaption));
   $$('[data-ics]', res).forEach(b => b.onclick = () => calendarReminder(b.dataset.ics, publishAt, hashCaption));
@@ -621,27 +722,31 @@ function calendarReminder(platform, at, caption) {
 function viewSettings(main) {
   const s = settings();
   const origin = location.origin;
-  const card = (p, extra = '') => {
-    if (!PROVIDERS[p]) return `<div class="status-row">${icon(p, 22)}<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>${PLATFORMS[p].label}</b>${extra}</div></div>`;
-    const on = PROVIDERS[p].isConnected(), acct = state.data[p]?.account;
-    return `<div class="status-row">${icon(p, 22)}<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
-      <div><b>${PLATFORMS[p].label}</b> <span class="muted small">${on ? (acct && !state.demo ? `Connected as ${esc(acct.name)}` : 'Connected') : 'Not connected'}</span></div>${extra}</div></div>`;
-  };
+  const row = (p, status, extra = '') => `<div class="status-row">${icon(p, 22)}<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
+      <div><b>${PLATFORMS[p].label}</b> <span class="muted small">${status}</span></div><div class="btn-row">${extra}</div></div></div>`;
+  const who = p => { const a = state.data[p]?.account; return a && !state.demo ? `Connected as ${esc(a.name)}` : 'Connected'; };
+  const btnConn = (p, label = 'Connect') => `<button class="btn small primary" data-conn="${p}">${label}</button>`;
+  const btnDisc = p => `<button class="btn small" data-disc="${p}">Disconnect</button>`;
+  const igVia = instagram.via();
   const pages = meta.pages();
+  const step = (n, title, open, body) => `<div class="card"><details ${open ? 'open' : ''}><summary style="font-size:15px;color:var(--ink)">Step ${n} · ${title}</summary>${body}</details></div>`;
+
   main.innerHTML = `
     <h2>Accounts</h2>
-    <p class="sub">Your logins stay on this device. Nothing goes through anyone else's server.</p>
+    <p class="sub">Your logins stay on this device. TikTok and Instagram sign-in go through your own free helper (step 3), so nobody else ever sees them.</p>
     <div class="grid g2" style="align-items:start">
       <div class="grid" style="gap:14px">
         <div class="card">
           <h3>Connected accounts</h3>
-          ${card('youtube', youtube.isConnected() ? '<button class="btn small" data-disc="youtube">Disconnect</button>' : '<button class="btn small primary" data-conn="youtube">Connect</button>')}
-          ${card('facebook', meta.isConnected() ? '<button class="btn small" data-disc="facebook">Disconnect</button>' : '<button class="btn small primary" data-conn="facebook">Connect</button>')}
-          ${card('instagram', meta.isConnected() ? (instagram.isConnected() ? '<span class="muted small">Through Facebook</span>' : '<span class="muted small">No Instagram linked to this Page</span>') : '<span class="muted small">Connect Facebook</span>')}
+          ${row('youtube', youtube.isConnected() ? who('youtube') : 'Not connected', youtube.isConnected() ? btnDisc('youtube') : btnConn('youtube'))}
+          ${row('tiktok', tiktok.isConnected() ? who('tiktok') : 'Not connected', tiktok.isConnected() ? btnDisc('tiktok') : btnConn('tiktok'))}
+          ${row('instagram',
+            igVia === 'instagram' ? `${who('instagram')} (Instagram login)` : igVia === 'facebook' ? `${who('instagram')} (through Facebook)` : meta.isConnected() ? 'No Instagram linked to your Facebook Page' : 'Not connected',
+            igVia === 'instagram' ? btnDisc('instagram') : btnConn('instagram', igVia === 'facebook' ? 'Use Instagram login' : 'Connect'))}
+          ${row('facebook', meta.isConnected() ? who('facebook') : 'Not connected', meta.isConnected() ? btnDisc('facebook') : btnConn('facebook'))}
           ${pages.length > 1 ? `<label class="field" style="margin-top:10px">Facebook Page to use<select id="page-pick">${pages.map(p => `<option value="${esc(p.id)}" ${s.metaPageId === p.id ? 'selected' : ''}>${esc(p.name)}${p.ig ? ` (+ @${esc(p.ig.username)})` : ''}</option>`).join('')}</select></label>` : ''}
-          ${card('tiktok', '<span class="muted small">Share button</span>')}
-          ${card('x', '<span class="muted small">Share button</span>')}
-          <p class="muted small">TikTok and X only let approved business apps with their own server post or read stats, so for those you get a one-tap share with your video and caption ready to go.</p>
+          ${row('x', 'Share button', '')}
+          <p class="muted small">Instagram works two ways: <b>Instagram login</b> (no Facebook Page needed) or through the Facebook Page it's linked to. X only lets paid apps with their own server post, so it gets a one-tap share with your video and caption ready.</p>
         </div>
 
         <div class="card">
@@ -661,41 +766,84 @@ function viewSettings(main) {
 
       <div class="grid" style="gap:14px">
         <div class="card">
-          <h3>Step 1 · YouTube (free, about 10 minutes)</h3>
-          <label class="field">Google Client ID<input type="text" id="gid" value="${esc(s.googleClientId || '')}" placeholder="1234-abc.apps.googleusercontent.com"></label>
-          <details ${s.googleClientId ? '' : 'open'}><summary>How to get it</summary>
+          <h3>Your keys</h3>
+          <label class="field">Google Client ID (step 1)<input type="text" id="gid" value="${esc(s.googleClientId || '')}" placeholder="1234-abc.apps.googleusercontent.com"></label>
+          <label class="field" style="margin-top:10px">Meta App ID (step 2, for Facebook)<input type="text" id="mid" value="${esc(s.metaAppId || '')}" placeholder="123456789012345"></label>
+          <label class="field" style="margin-top:10px">Helper address (step 3, for TikTok and Instagram login)<input type="url" id="hurl" value="${esc(s.helperUrl || '')}" placeholder="https://creator-hub-helper.yourname.workers.dev"></label>
+          <div class="btn-row" style="margin-top:12px"><button class="btn primary" id="save-keys">Save</button><button class="btn" id="test-helper">Test helper</button></div>
+          <p class="muted small" style="margin-bottom:0">Sign-in return address for TikTok and Instagram: <code>${esc(redirectUri())}</code></p>
+        </div>
+
+        ${step(1, 'YouTube (free, about 10 minutes)', !s.googleClientId, `
           <ol class="steps">
             <li>Go to <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">console.cloud.google.com</a> and create a project (any name).</li>
             <li>In <b>APIs &amp; Services → Library</b>, turn on <b>YouTube Data API v3</b> and <b>YouTube Analytics API</b>.</li>
             <li>In <b>Google Auth Platform</b> (OAuth consent screen): choose <b>External</b>, fill in the app name and your email. Under <b>Audience → Test users</b>, add the Google account that owns your channel.</li>
-            <li>In <b>Clients</b> (Credentials) → <b>Create client</b> → type <b>Web application</b>. Under <b>Authorized JavaScript origins</b> add <code>${esc(origin)}</code>.</li>
-            <li>Copy the <b>Client ID</b> into the box above and tap Connect on YouTube.</li>
+            <li>In <b>Clients</b> → <b>Create client</b> → type <b>Web application</b>. Under <b>Authorized JavaScript origins</b> add <code>${esc(origin)}</code>.</li>
+            <li>Copy the <b>Client ID</b> into "Your keys" and tap Connect on YouTube.</li>
           </ol>
-          <p class="muted small">Google will warn the app "hasn't been verified". That's normal for your own personal app: tap Continue.</p></details>
-        </div>
+          <p class="muted small">Google will warn the app "hasn't been verified". That's normal for your own personal app: tap Continue. For custom thumbnails, verify your channel once at <a href="https://www.youtube.com/verify" target="_blank" rel="noopener">youtube.com/verify</a>.</p>`)}
 
-        <div class="card">
-          <h3>Step 2 · Facebook &amp; Instagram (free, about 15 minutes)</h3>
-          <label class="field">Meta App ID<input type="text" id="mid" value="${esc(s.metaAppId || '')}" placeholder="123456789012345"></label>
-          <details ${s.metaAppId ? '' : 'open'}><summary>How to get it</summary>
+        ${step(2, 'Facebook (free, about 15 minutes)', !s.metaAppId, `
           <ol class="steps">
-            <li>Your Instagram must be a <b>Professional</b> account (Creator or Business) linked to a <b>Facebook Page</b>. Instagram app → Settings → Account type and tools.</li>
             <li>Go to <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> → <b>Create app</b> → pick <b>Other</b> → type <b>Business</b>.</li>
-            <li>Add the products <b>Facebook Login for Business</b> and <b>Instagram</b> (the "API setup with Facebook login" option).</li>
-            <li>In <b>App settings → Basic</b>, add platform <b>Website</b> with site URL <code>${esc(origin + location.pathname)}</code>, and put <code>${esc(location.hostname)}</code> in <b>App domains</b>.</li>
+            <li>Add the product <b>Facebook Login for Business</b>.</li>
+            <li>In <b>App settings → Basic</b>, add platform <b>Website</b> with site URL <code>${esc(redirectUri())}</code>, and put <code>${esc(location.hostname)}</code> in <b>App domains</b>.</li>
             <li>In <b>Facebook Login → Settings</b>, turn on <b>Login with the JavaScript SDK</b> and add <code>${esc(origin)}</code> to <b>Allowed domains for the JavaScript SDK</b>.</li>
-            <li>Copy the <b>App ID</b> (top of the dashboard) into the box above and tap Connect on Facebook. Allow every permission it asks for.</li>
+            <li>Copy the <b>App ID</b> into "Your keys" and tap Connect on Facebook. Allow every permission.</li>
           </ol>
-          <p class="muted small">Leave the app in Development mode. As the app's owner you can use all of it on your own accounts without Meta's review.</p></details>
-        </div>
-        <button class="btn primary" id="save-keys">Save</button>
+          <p class="muted small">Leave the app in Development mode. As the owner you can use it on your own accounts without Meta's review. If your Instagram is linked to this Page, it connects at the same time.</p>`)}
+
+        ${step(3, 'Your helper (free Cloudflare Worker, about 10 minutes)', !s.helperUrl, `
+          <p class="muted small">TikTok and Instagram login need a secret key that can't live in a web page. This tiny helper keeps it for you. It's free and you own it.</p>
+          <ol class="steps">
+            <li>Make a free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>.</li>
+            <li>Go to <b>Workers &amp; Pages → Create → Create Worker</b> ("Start with Hello World"), name it <code>creator-hub-helper</code>, tap <b>Deploy</b>.</li>
+            <li>Tap <b>Edit code</b>, delete everything, paste the helper code, and tap <b>Deploy</b>. <button class="btn small" id="copy-worker">Copy helper code</button></li>
+            <li>Open the worker's <b>Settings → Variables and Secrets</b> and add <code>ALLOWED_ORIGIN</code> = <code>${esc(origin)}</code>. You'll add the TikTok and Instagram keys in step 4.</li>
+            <li>Copy the worker's address (it ends in <code>.workers.dev</code>) into "Your keys" and tap <b>Test helper</b>.</li>
+          </ol>`)}
+
+        ${step(4, 'TikTok and Instagram login apps', !!s.helperUrl && !tiktok.isConnected(), `
+          <h3 style="margin-top:10px">TikTok</h3>
+          <ol class="steps">
+            <li>At <a href="https://developers.tiktok.com/apps" target="_blank" rel="noopener">developers.tiktok.com</a>, sign in and <b>Connect an app</b>. Fill in the name, icon and category. For the links, use Terms <code>${esc(redirectUri())}terms.html</code> and Privacy <code>${esc(redirectUri())}privacy.html</code>. Pick platform <b>Web</b>, with website <code>${esc(redirectUri())}</code>.</li>
+            <li>Add products <b>Login Kit</b> (redirect URI: <code>${esc(redirectUri())}</code>) and <b>Content Posting API</b> (turn on <b>Direct Post</b>).</li>
+            <li>Add scopes: <code>user.info.basic</code>, <code>user.info.profile</code>, <code>user.info.stats</code>, <code>video.list</code>, <code>video.upload</code>, <code>video.publish</code>.</li>
+            <li>Switch to <b>Sandbox</b> at the top, create one, and add your TikTok account under <b>Target users</b>. That lets you use it right away without TikTok's review.</li>
+            <li>Copy the <b>Client key</b> and <b>Client secret</b> into the worker's Variables and Secrets as <code>TIKTOK_CLIENT_KEY</code> and <code>TIKTOK_CLIENT_SECRET</code> (make the secret type <b>Secret</b>). Then tap Connect on TikTok.</li>
+          </ol>
+          <p class="muted small">Until TikTok reviews your app, direct posts can only be "Only me". "Send to my TikTok drafts" works fully: the video lands in your TikTok inbox and you add sounds and post from the app. If TikTok asks you to verify the website, send me the file it gives you and I'll add it.</p>
+          <h3 style="margin-top:14px">Instagram login</h3>
+          <ol class="steps">
+            <li>Your Instagram must be a <b>Professional</b> account (Creator or Business). Instagram app → Settings → Account type and tools.</li>
+            <li>In your Meta app (the same one as step 2 is fine), add the <b>Instagram</b> product and open <b>API setup with Instagram login</b>.</li>
+            <li>Under <b>Set up Instagram business login → Business login settings</b>, add the redirect URL <code>${esc(redirectUri())}</code>.</li>
+            <li>In <b>App roles → Roles</b>, add your Instagram account as an <b>Instagram Tester</b>, then accept the invite in Instagram (Settings → Website permissions → Apps and websites).</li>
+            <li>Copy the <b>Instagram app ID</b> and <b>Instagram app secret</b> into the worker as <code>IG_APP_ID</code> and <code>IG_APP_SECRET</code> (secret type <b>Secret</b>). Then tap Connect on Instagram.</li>
+          </ol>`)}
       </div>
     </div>`;
 
+  const keys = () => ({ googleClientId: $('#gid').value.trim(), metaAppId: $('#mid').value.trim(), helperUrl: $('#hurl').value.trim() });
   $('#theme', main).value = s.theme || 'auto';
   $('#theme', main).onchange = e => { saveSettings({ theme: e.target.value }); applyTheme(); };
   $('#force-demo', main).onchange = e => { saveSettings({ forceDemo: e.target.checked }); loadAll(); };
-  $('#save-keys', main).onclick = () => { saveSettings({ googleClientId: $('#gid').value.trim(), metaAppId: $('#mid').value.trim() }); toast('Saved'); };
+  $('#save-keys', main).onclick = () => { saveSettings(keys()); toast('Saved'); };
+  $('#test-helper', main).onclick = async () => {
+    saveSettings(keys());
+    try {
+      const r = await fetch(keys().helperUrl.replace(/\/+$/, '') + '/config');
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error?.message || `Error ${r.status}`);
+      const has = [j.tiktokClientKey && 'TikTok', j.igAppId && 'Instagram'].filter(Boolean);
+      toast(`Helper works. ${has.length ? 'Ready for ' + has.join(' and ') : 'No TikTok or Instagram keys yet (step 4)'}.`, 6000);
+    } catch (e) { toast(`Helper didn't answer: ${e.message === 'Failed to fetch' ? `check the address, and that ALLOWED_ORIGIN is ${origin}` : e.message}`, 7000); }
+  };
+  $('#copy-worker', main).onclick = async () => {
+    try { const code = await (await fetch('worker/worker.js')).text(); await navigator.clipboard.writeText(code); toast('Helper code copied. Paste it in Cloudflare.'); }
+    catch { window.open('worker/worker.js', '_blank'); }
+  };
   $('#save-niche', main).onclick = async () => {
     saveSettings({ keywords: $('#keywords').value, competitors: $('#competitors').value });
     toast('Saved. Updating niche data…');
@@ -703,13 +851,25 @@ function viewSettings(main) {
   };
   const pp = $('#page-pick', main); if (pp) pp.onchange = () => { saveSettings({ metaPageId: pp.value }); loadAll(); };
   $$('[data-conn]', main).forEach(b => b.onclick = async () => {
-    saveSettings({ googleClientId: $('#gid').value.trim(), metaAppId: $('#mid').value.trim() });
+    saveSettings(keys());
     b.disabled = true; b.textContent = 'Connecting…';
     try { await PROVIDERS[b.dataset.conn].connect(); toast(`${PLATFORMS[b.dataset.conn].label} connected`); await loadAll(); }
-    catch (e) { toast(e.message, 6000); }
+    catch (e) { toast(e.message, 7000); }
     if (state.tab === 'settings') render();
   });
   $$('[data-disc]', main).forEach(b => b.onclick = () => { PROVIDERS[b.dataset.disc].disconnect(); toast('Disconnected'); loadAll(); });
+}
+
+// TikTok / Instagram send you back here with ?code=… after signing in
+async function finishOAuthReturn() {
+  const r = takeOAuthReturn();
+  if (!r) return;
+  state.tab = 'settings'; store.set('tab', 'settings');
+  if (r.error) { toast(r.error, 7000); return; }
+  const p = r.kind === 'tt' ? tiktok : r.kind === 'ig' ? instagram : null;
+  if (!p) return;
+  try { await p.finishConnect(r.code); toast(`${p === tiktok ? 'TikTok' : 'Instagram'} connected`); }
+  catch (e) { toast(e.message, 8000); }
 }
 
 // ---------------- boot ----------------
@@ -721,4 +881,4 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - (loadAll._last || 0) > 10 * 60000) { loadAll._last = Date.now(); loadAll(); }
 });
 loadAll._last = Date.now();
-loadAll();
+finishOAuthReturn().finally(() => loadAll());
