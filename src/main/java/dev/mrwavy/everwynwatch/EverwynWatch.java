@@ -55,6 +55,7 @@ public class EverwynWatch implements DedicatedServerModInitializer {
         s.mobGuard = new MobGuard(config);
         s.crashes = new CrashReports(configDir.resolve("everwyn-watch-crashes"));
         IconRenderer.init(configDir);
+        EntityModels.init(configDir);
 
         // Copy the inventory right before a player dies (before graves/drops take it).
         // Runs in an early phase so other mods' "before death" handlers can't empty or skip it first.

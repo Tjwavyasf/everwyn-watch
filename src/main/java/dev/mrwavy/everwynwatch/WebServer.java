@@ -286,6 +286,56 @@ public final class WebServer {
                     }
                 }
             }
+            case "/api/entitymodel" -> {
+                // 3D model of a mob type (vanilla from Mojang's Bedrock samples, modded from GeckoLib files)
+                String m = EntityModels.model(q.getOrDefault("id", ""), "1".equals(q.get("baby")));
+                if (m == null) {
+                    ex.getResponseHeaders().set("Cache-Control", "private, max-age=300");
+                    sendJson(ex, 404, "{\"error\":\"No model\"}");
+                } else {
+                    ex.getResponseHeaders().set("Cache-Control", "private, max-age=86400");
+                    sendJson(ex, 200, m);
+                }
+            }
+            case "/api/mobmodels" -> sendJson(ex, 200, EntityModels.mobList().toString());
+            case "/api/textures" -> {
+                // the texture browser: every texture from Minecraft and every mod, filtered and a page at a time
+                String find = q.getOrDefault("q", "").toLowerCase(java.util.Locale.ROOT).trim(), cat = q.getOrDefault("cat", "");
+                int offset = (int) Math.max(0, parseLong(q.get("offset"), 0));
+                java.util.List<String> all = IconRenderer.allTextures();
+                JsonObject cats = new JsonObject();
+                JsonArray items = new JsonArray();
+                int total = 0;
+                for (String p : all) {
+                    String c = textureCat(p);
+                    cats.addProperty(c, (cats.has(c) ? cats.get(c).getAsInt() : 0) + 1);
+                    if (!cat.isEmpty() && !cat.equals(c)) continue;
+                    if (!find.isEmpty() && !p.contains(find)) continue;
+                    if (total >= offset && items.size() < 240) items.add(p);
+                    total++;
+                }
+                JsonObject o = new JsonObject();
+                o.addProperty("total", total);
+                o.addProperty("all", all.size());
+                o.addProperty("offset", offset);
+                o.add("items", items);
+                o.add("cats", cats);
+                o.addProperty("vanilla", !"failed".equals(IconRenderer.status()));
+                sendJson(ex, 200, o.toString());
+            }
+            case "/api/entitytex" -> {
+                byte[] data = EntityModels.texture(q.getOrDefault("p", ""));
+                if (data == null) {
+                    ex.sendResponseHeaders(404, -1);
+                } else {
+                    ex.getResponseHeaders().set("Content-Type", "image/png");
+                    ex.getResponseHeaders().set("Cache-Control", "private, max-age=604800");
+                    ex.sendResponseHeaders(200, data.length);
+                    try (OutputStream os = ex.getResponseBody()) {
+                        os.write(data);
+                    }
+                }
+            }
             case "/api/live" -> {
                 String dim = q.getOrDefault("dim", "minecraft:overworld");
                 double x = parseLong(q.get("x"), 0), z = parseLong(q.get("z"), 0);
@@ -614,6 +664,20 @@ public final class WebServer {
         Notifier.send("crash", who + "'s game crashed", cause.isEmpty() ? "Open the app: Server tab > Crash reports" : cause, "boom");
         Discord.send("server", ":boom: **" + Discord.clean(who) + "**'s game crashed" + (cause.isEmpty() ? "" : ": `" + Discord.clean(cause) + "`"), null, null);
         send(ex, 200, "text/plain", "Thanks, the admins got it");
+    }
+
+    /** block / item / entity / gui / other, from a texture path like "ns/textures/block/stone.png". */
+    private static String textureCat(String p) {
+        int i = p.indexOf("/textures/");
+        String rest = i < 0 ? p : p.substring(i + 10);
+        String first = rest.contains("/") ? rest.substring(0, rest.indexOf('/')) : "";
+        return switch (first) {
+            case "block", "blocks" -> "block";
+            case "item", "items" -> "item";
+            case "entity", "entities", "mob", "mobs", "models" -> "entity";
+            case "gui", "font", "painting", "particle", "mob_effect", "environment", "map", "misc", "effect" -> "gui";
+            default -> "other";
+        };
     }
 
     private static void sendJson(HttpExchange ex, int code, String json) throws IOException {

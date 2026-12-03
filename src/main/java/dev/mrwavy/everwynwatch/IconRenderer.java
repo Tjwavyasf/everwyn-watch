@@ -101,6 +101,45 @@ final class IconRenderer {
         t.start();
     }
 
+    private static volatile List<String> allTex;
+
+    /** Every texture the server knows (vanilla client jar + every mod jar), as "ns/textures/path.png". Built once. */
+    static List<String> allTextures() {
+        List<String> cached = allTex;
+        if (cached != null) return cached;
+        java.util.TreeSet<String> set = new java.util.TreeSet<>();
+        FileSystem fs = clientFs;
+        if (fs != null) {
+            try (Stream<Path> nss = Files.list(fs.getPath("/assets"))) {
+                for (Path ns : (Iterable<Path>) nss::iterator) addTextures(ns.getFileName().toString().replace("/", ""), ns.resolve("textures"), set);
+            } catch (Exception ignored) {
+                // no assets
+            }
+        }
+        for (Map.Entry<String, List<Path>> e : NS_ROOTS.entrySet()) for (Path root : e.getValue()) addTextures(e.getKey(), root.resolve("textures"), set);
+        List<String> out = List.copyOf(set);
+        if (fs != null) allTex = out; // keep once vanilla textures are in
+        return out;
+    }
+
+    private static void addTextures(String ns, Path dir, java.util.Set<String> set) {
+        if (!Files.isDirectory(dir) || !ns.matches("[a-z0-9_.\\-]+")) return;
+        try (Stream<Path> s = Files.walk(dir, 8)) {
+            s.filter(p -> p.toString().endsWith(".png")).forEach(p -> {
+                String rel = dir.relativize(p).toString().replace('\\', '/');
+                if (rel.matches("[a-z0-9_./\\-]+") && rel.length() < 180) set.add(ns + "/textures/" + rel);
+            });
+        } catch (Exception ignored) {
+            // unreadable jar entry
+        }
+    }
+
+    /** The assets/<ns> folders of every mod jar that has that namespace. */
+    static List<Path> roots(String ns) {
+        List<Path> r = NS_ROOTS.get(ns);
+        return r == null ? List.of() : r;
+    }
+
     static String status() {
         return status;
     }
