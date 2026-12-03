@@ -352,6 +352,9 @@ public final class WebServer {
                 }
                 sendJson(ex, 200, o.toString());
             }
+            case "/api/story" -> {
+                sendJson(ex, 200, s.story == null ? "{}" : s.story.json(admin).toString());
+            }
             case "/api/lore" -> sendJson(ex, 200, s.lore == null ? "{\"chronicle\":[]}" : s.lore.json().toString());
             case "/api/alerts" -> {
                 if (!staff) { sendJson(ex, 403, error("Only staff can see alerts")); return; }

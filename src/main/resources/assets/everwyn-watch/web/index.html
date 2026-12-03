@@ -419,6 +419,30 @@ i.wl-green{background:#5fd38a;box-shadow:0 0 6px #5fd38a} i.wl-yellow{background
 .chron.k-war h4{color:#ff9fae} .chron.k-heart h4{color:#9fe0d8} .chron.k-hero h4{color:#ffe08a} .chron.k-owner h4{color:var(--gold)}
 .peoples{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;font-size:12px;text-align:center}
 .peoples b{display:block;font-family:var(--f-head);font-size:16px}
+#modal .card{max-height:calc(100dvh - 24px);overflow:auto}
+.field textarea{width:100%;min-height:84px;padding:9px 10px;font:15px/1.4 var(--f-body);border:0;resize:vertical}
+.field .fhint{font-size:12px;color:var(--muted);margin-top:3px}
+.fgroup{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+.fgroup>.gh{font-family:var(--f-head);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:8px 0 2px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.chapter h2{font-family:var(--f-title);color:var(--gold2);font-size:19px;margin:0 0 2px}
+.calling{padding:10px 0;border-bottom:1px solid var(--line)}
+.calling:last-child{border-bottom:0}
+.calling .ct2{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.calling .ct2 b{font-family:var(--f-head);color:var(--gold2);font-size:14px;letter-spacing:.03em}
+.lmeta{font-size:13px;line-height:1.4;color:var(--muted);white-space:normal;overflow:visible}
+.cbar{height:6px;border-radius:3px;background:rgba(255,255,255,.07);margin-top:6px;overflow:hidden}
+.cbar i{display:block;height:100%;background:linear-gradient(90deg,#a8732a,#f7dc95)}
+.cstate{font-size:11px;letter-spacing:.1em;text-transform:uppercase;flex:none}
+.cstate.done{color:#7fd88f} .cstate.failed{color:#e0566f} .cstate.ended{color:var(--muted)} .cstate.active{color:var(--gold)}
+.poolrow{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.poolrow:last-child{border-bottom:0}
+.poolrow .num{font-family:var(--f-head);color:var(--gold);width:22px;flex:none;padding-top:1px}
+.poolrow .body{flex:1;min-width:0}
+.poolrow .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.poolrow .btns .btn{width:auto;padding:0 10px;min-height:30px;font-size:11px}
+.poolrow.used{opacity:.55}
+.summary-pre{white-space:pre-wrap;font:13px/1.45 var(--f-body);background:rgba(7,6,11,.85);box-shadow:inset 0 0 0 1px var(--line);border-radius:6px;padding:10px;max-height:55vh;overflow:auto;margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -2210,8 +2234,12 @@ $("#staffBox").addEventListener("click", async e => {
 const PEOPLES = { VALEDORN: "Valedorn", AELORIA: "Aeloria", BRIDGEBORN: "Bridgeborn", UNDERKIN: "Underkin" };
 const PEOPLE_COLOR = { VALEDORN: "#e7a85a", AELORIA: "#a083ee", BRIDGEBORN: "#4fb0e6", UNDERKIN: "#ef7448" };
 let loreData = null;
+let storyData = null;
 async function loadLore() {
-  try { loreData = await (await api("/api/lore")).json(); renderLore(); }
+  try {
+    const [l, s] = await Promise.all([api("/api/lore").then(r => r.json()), api("/api/story").then(r => r.json()).catch(() => ({}))]);
+    loreData = l; storyData = s; renderLore();
+  }
   catch (e) { if (e.message !== "auth") $("#loreBox").innerHTML = `<div class="card sub">Couldn't open the Chronicle.</div>`; }
 }
 function heartWords(h) {
@@ -2232,7 +2260,7 @@ function renderLore() {
   const d = loreData, box = $("#loreBox");
   if (!d) return;
   const pp = k => `<span class="pp-${k}">${PEOPLES[k] || k}</span>`;
-  let h = "";
+  let h = renderStory();
   if (d.enabled === false) h += `<div class="note">The lore keeper is switched off. Nothing new will be written until an admin turns it back on.</div>`;
   const heart = d.heart ?? 60, m = d.members || {};
   h += `<div class="card lore-hero"><h2>The Heart of Everwyn</h2><div class="sub">${heartWords(heart)} · ${Math.round(heart)}%</div>
@@ -2287,6 +2315,204 @@ $("#loreBox").addEventListener("click", async e => {
   else if (k === "heart") {
     const v = await ask("The Heart of Everwyn", [{ name: "value", label: "Strength (0 to 100)", type: "number", min: 0, max: 100, value: Math.round(loreData.heart) }], "Set");
     if (v) ok = await action({ action: "lore_heart", value: v.value });
+  }
+  if (ok) loadLore();
+});
+
+/* ---------- story chapters and callings ---------- */
+const GOALS = { item: "Have or bring items", kill: "Kill mobs", pvp: "Kill players", mine: "Mine blocks", visit: "Go to a place", peace: "Keep the peace (don't kill players)" };
+function targetLabel(t) {
+  if (!t || t === "everyone") return "Everyone";
+  if (t === "random") return "One random player";
+  if (t === "same") return "Same players as before";
+  if (t.startsWith("people:")) return PEOPLES[t.slice(7)] || t.slice(7);
+  if (t.startsWith("player:")) return t.slice(7);
+  return t;
+}
+function timeLeft(ms) {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 60) return m + " min";
+  const h = Math.floor(m / 60); if (h < 48) return h + "h " + (m % 60) + "m";
+  return Math.round(h / 24) + " days";
+}
+function callingGoal(c) {
+  const n = c.count || 1, th = c.thing || "", nice = s => (s.split(":").pop() || "").replace(/_/g, " ");
+  switch (c.goal) {
+    case "item": return (c.take ? "Bring " : "Have ") + n + " " + nice(th) + (c.take ? " (taken)" : "");
+    case "kill": return "Kill " + n + " " + (th === "hostile" ? "hostile mobs" : nice(th));
+    case "pvp": return "Kill " + n + " player" + (n === 1 ? "" : "s") + (th ? " of " + PEOPLES[th] : "");
+    case "mine": return "Mine " + n + " " + nice(th);
+    case "visit": return "Go to " + c.x + ", " + c.z;
+    case "peace": return "No killing players" + (th ? " of " + PEOPLES[th] : "") + " until time is up";
+  }
+  return c.goal;
+}
+function renderStory() {
+  const s = storyData || {}, ch = s.chapter, admin = canAll();
+  let h = "";
+  if (ch) {
+    const ends = ch.end - Date.now();
+    h += `<div class="card chapter"><div class="sub" style="text-transform:uppercase;letter-spacing:.12em;font-size:11px;color:var(--gold)">Chapter · day ${ch.day} of ${ch.days}</div>
+      <h2>${esc(ch.title)}</h2>
+      ${ch.intro ? `<p style="margin:6px 0;font-style:italic;color:#ddd3c3;white-space:pre-line">${esc(ch.intro)}</p>` : ""}
+      <div class="lmeta">Ends in ${timeLeft(ends)} · callings today ${ch.issuedToday || 0} of ${ch.perDay} · needs ${ch.minPlayers}+ online (now ${ch.online})${ch.auto ? " · the server writes its own when yours run out" : ""}</div>`;
+    const cs = ch.callings || [], act = cs.filter(c => c.state === "active"), fin = cs.filter(c => c.state !== "active").reverse();
+    h += `<h3 class="sec" style="margin:14px 0 4px;font-family:var(--f-head);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)">Callings happening now</h3>`;
+    h += act.length ? act.map(c => {
+      const pct = c.goal === "peace" ? Math.min(100, 100 * (Date.now() - c.issued) / (c.deadline - c.issued)) : Math.min(100, 100 * (c.progress || 0) / (c.count || 1));
+      return `<div class="calling"><div class="ct2"><b>${esc(c.title)}</b><span class="cstate active">${timeLeft(c.deadline - Date.now())} left</span></div>
+        <div class="lmeta">${esc(targetLabel(c.target))} · ${esc(callingGoal(c))}${c.goal !== "peace" && c.goal !== "visit" ? ` · ${c.progress || 0}/${c.count}` : ""}${c.generated ? " · written by the server" : ""}</div>
+        <div class="cbar"><i style="width:${pct}%"></i></div>
+        ${admin ? `<div class="btns" style="margin-top:6px"><button class="btn small" data-story="cancel" data-uid="${esc(c.uid)}" style="width:auto;padding:0 10px;min-height:28px;font-size:11px">Cancel</button></div>` : ""}</div>`;
+    }).join("") : `<p class="hint" style="margin:4px 0">None right now. ${ch.online < ch.minPlayers ? `Waiting for ${ch.minPlayers} players to be on.` : "The next one comes soon."}</p>`;
+    if (fin.length) {
+      h += `<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Finished this chapter (${fin.filter(c => c.state === "done").length} answered, ${fin.filter(c => c.state === "failed").length} failed)</summary>
+        ${fin.map(c => `<div class="calling"><div class="ct2"><b>${esc(c.title)}</b><span class="cstate ${c.state}">${c.state === "done" ? "Answered" : c.state === "failed" ? "Failed" : "Ended"}</span></div>
+          <div class="lmeta">Day ${c.day} · ${esc(targetLabel(c.target))} · ${esc(callingGoal(c))}${c.doneBy?.length ? " · by " + esc(c.doneBy.join(", ")) : ""}${c.why ? " · " + esc(c.why) : ""}</div></div>`).join("")}</details>`;
+    }
+    if (admin) h += `<div class="actions" style="margin-top:10px"><button class="btn" data-story="edit">Edit chapter</button><button class="btn red" data-story="end">End chapter now</button></div>`;
+    h += `</div>`;
+  } else if (admin) {
+    h += `<div class="card chapter"><h2>Write the next chapter</h2>
+      <p class="hint" style="margin:4px 0 10px">Start a chapter (2 weeks is the default) with your story, then write callings below. Every day, once enough players are on, the server sends callings in your order to everyone, one people or one player. It tracks items, kills, mining and places, gives the reward if they do it in time, says your lines either way, and the story changes with the result. At the end you get a summary of everything that happened to write the next chapter.</p>
+      <button class="btn gold" data-story="start" style="width:100%">Start a new chapter</button></div>`;
+  }
+  if (admin) {
+    const pool = s.pool || [];
+    h += `<h2 class="sec">Your callings</h2><div class="card">
+      <p class="hint" style="margin-top:0">Sent in this order (faded ones were already used this chapter). Follow-ups are only sent after the calling that leads to them.</p>
+      ${pool.map((c, i) => `<div class="poolrow${c.used ? " used" : ""}"><span class="num">${i + 1}</span><div class="body">
+        <b style="font-family:var(--f-head);color:var(--gold2)">${esc(c.title)}</b>
+        <div class="lmeta">${esc(targetLabel(c.target))} · ${esc(callingGoal(c))} · ${c.hours}h${c.fromDay > 1 ? ` · from day ${c.fromDay}` : ""}${c.followUpOnly ? " · follow-up only" : ""}${c.used ? " · used" : ""}
+        ${c.thenWin || c.thenLose ? `<br>Next: ${c.thenWin ? "if done → " + esc(pool.find(p => p.id === c.thenWin)?.title || "?") : ""}${c.thenWin && c.thenLose ? " · " : ""}${c.thenLose ? "if failed → " + esc(pool.find(p => p.id === c.thenLose)?.title || "?") : ""}` : ""}</div>
+        <div class="btns"><button class="btn" data-story="up" data-id="${c.id}">↑</button><button class="btn" data-story="down" data-id="${c.id}">↓</button>
+          <button class="btn" data-story="editc" data-id="${c.id}">Edit</button>${ch ? `<button class="btn gold" data-story="send" data-id="${c.id}">Send now</button>` : ""}
+          <button class="btn red" data-story="del" data-id="${c.id}">Delete</button></div></div></div>`).join("") || `<p class="hint">No callings written yet.</p>`}
+      <div class="actions"><button class="btn green" data-story="new" style="grid-column:1/-1">+ Write a calling</button>
+      ${pool.some(c => c.usedAt) && !ch ? `<button class="btn" data-story="clearused" style="grid-column:1/-1">Remove callings used in past chapters</button>` : ""}</div></div>`;
+    if ((s.archive || []).length) {
+      h += `<h2 class="sec">Chapter summaries</h2><div class="card">${s.archive.map((a, i) => `<div class="mobrow"><span class="n"><b>${esc(a.title)}</b><span class="sub" style="display:block">${new Date(a.start).toLocaleDateString()} – ${new Date(a.end).toLocaleDateString()}</span></span>
+        <button class="btn small gold" data-story="summary" data-i="${i}" style="width:auto;padding:0 12px">Read</button></div>`).join("")}</div>`;
+    }
+  }
+  return h;
+}
+function formDialog(title, html, confirmLabel, setup) {
+  return new Promise(resolve => {
+    $("#modalTitle").textContent = title;
+    const f = $("#modalForm");
+    f.innerHTML = html + (confirmLabel ? `<div class="actions"><button type="button" class="btn" data-x>Cancel</button><button class="btn green" type="submit">${esc(confirmLabel)}</button></div>`
+      : `<div class="actions"><button type="button" class="btn" data-x style="grid-column:1/-1">Close</button></div>`);
+    $("#modal").classList.remove("hidden");
+    $("#modal .card").scrollTop = 0;
+    const done = v => { $("#modal").classList.add("hidden"); f.onsubmit = null; resolve(v); };
+    f.querySelector("[data-x]").onclick = () => done(null);
+    if (setup) setup(f, done);
+    f.onsubmit = e => { e.preventDefault(); if (!f.reportValidity()) return; done(Object.fromEntries(new FormData(f).entries())); };
+  });
+}
+const fld = (label, inner, hint, show) => `<div class="field"${show ? ` data-show="${show}"` : ""}><label>${esc(label)}</label>${inner}${hint ? `<div class="fhint">${esc(hint)}</div>` : ""}</div>`;
+const inp = (name, value, ph, type = "text", extra = "") => `<input name="${name}" type="${type}" value="${esc(value ?? "")}" placeholder="${esc(ph || "")}" ${extra}>`;
+const sel = (name, opts, value) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(value ?? "") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+const area = (name, value, ph, rows = 4) => `<textarea name="${name}" rows="${rows}" placeholder="${esc(ph || "")}">${esc(value ?? "")}</textarea>`;
+const PEOPLE_OPTS = Object.entries(PEOPLES);
+const YESNO = [["0", "No"], ["1", "Yes"]];
+function chapterForm(ch) {
+  return fld("Chapter title", inp("title", ch?.title, "The Poisoned Heart", "text", 'required maxlength="80"'))
+    + fld("The story so far", area("intro", ch?.intro, "Told to everyone when the chapter starts, one line at a time.\nWrite each line on its own row.", 6), "Each row is shown in chat a few seconds apart.")
+    + `<div class="f2">` + fld("How many days", inp("days", ch?.days ?? 14, "", "number", 'min="1" max="60"'))
+    + fld("Players needed online", inp("minPlayers", ch?.minPlayers ?? 4, "", "number", 'min="1" max="50"')) + `</div>`
+    + `<div class="f2">` + fld("Callings per day", inp("perDay", ch?.perDay ?? 2, "", "number", 'min="0" max="12"'))
+    + fld("Server writes its own", sel("auto", [["1", "Yes, when mine run out"], ["0", "No, only mine"]], ch ? (ch.auto ? "1" : "0") : "1")) + `</div>`;
+}
+async function editCalling(c) {
+  const pool = storyData?.pool || [];
+  const target = c?.target || "everyone", ttype = target.startsWith("people:") ? target : target.startsWith("player:") ? "player" : target;
+  const others = [["", "Nothing"], ...pool.filter(p => p.id !== c?.id).map(p => [p.id, p.title])];
+  const html = fld("Title", inp("title", c?.title, "The Iron Crown's tribute", "text", 'required maxlength="80"'))
+    + fld("What the server tells them", area("story", c?.story, "One line per row. They show up in chat a few seconds apart.\nLike a narrator telling the story.", 5))
+    + `<div class="fgroup"><div class="gh">Who gets it</div>`
+    + fld("Send to", sel("ttype", [["everyone", "Everyone online"], ...PEOPLE_OPTS.map(([k, v]) => ["people:" + k, "Everyone of " + v]), ["random", "One random player"], ["player", "One player by name"], ["same", "Same players as the calling before (follow-ups)"]], ttype))
+    + fld("Player's Minecraft name", inp("pname", target.startsWith("player:") ? target.slice(7) : "", "Name"), "", "ttype:player") + `</div>`
+    + `<div class="fgroup"><div class="gh">What they have to do</div>`
+    + fld("Goal", sel("goal", Object.entries(GOALS), c?.goal || "item"))
+    + fld("Item id", inp("thing_item", c?.goal === "item" ? c.thing : "", "minecraft:iron_ingot"), "Any item on the server, mods too (like create:brass_ingot). Checked in their inventory.", "goal:item")
+    + fld("Mob id", inp("thing_kill", c?.goal === "kill" ? c.thing : "hostile", "hostile"), "\"hostile\" for any monster, or an id like minecraft:zombie or a modded mob.", "goal:kill")
+    + fld("Block id", inp("thing_mine", c?.goal === "mine" ? c.thing : "", "minecraft:diamond_ore"), "", "goal:mine")
+    + fld("Players of which people", sel("thing_people", [["", "Any player"], ...PEOPLE_OPTS], c?.goal === "pvp" || c?.goal === "peace" ? c.thing : ""), "", "goal:pvp,goal:peace")
+    + fld("How many", inp("count", c?.count ?? 1, "", "number", 'min="1" max="10000"'), "", "goal:item,goal:kill,goal:pvp,goal:mine")
+    + fld("Take the items when done", sel("take", [["1", "Yes, they hand them over"], ["0", "No, just have them"]], c ? (c.take ? "1" : "0") : "1"), "", "goal:item")
+    + `<div class="f2" data-show="goal:visit">` + fld("X", inp("x", c?.x ?? 0, "", "number")) + fld("Z", inp("z", c?.z ?? 0, "", "number")) + `</div>`
+    + `<div class="f2" data-show="goal:visit">` + fld("Within (blocks)", inp("radius", c?.radius ?? 10, "", "number", 'min="2" max="500"'))
+    + fld("World", sel("dim", [["minecraft:overworld", "Overworld"], ["minecraft:the_nether", "Nether"], ["minecraft:the_end", "End"]], c?.dim || "minecraft:overworld")) + `</div>`
+    + fld("Time to do it (hours)", inp("hours", c?.hours ?? 2, "2", "text", 'inputmode="decimal" pattern="[0-9.]+"'), "Like 0.5 for 30 minutes, 24 for a day.") + `</div>`
+    + `<div class="fgroup"><div class="gh">If they do it</div>`
+    + `<div class="f2">` + fld("Reward item", inp("rewardItem", c?.rewardItem, "minecraft:emerald")) + fld("How many", inp("rewardCount", c?.rewardCount ?? 0, "", "number", 'min="0" max="2304"')) + `</div>`
+    + fld("XP levels", inp("rewardXp", c?.rewardXp ?? 0, "", "number", 'min="0" max="100"'))
+    + fld("Lines when they do it", area("winLines", (c?.winLines || []).join("\n"), "It is done.\nThe Iron Crown will remember your names.", 3), "Leave empty for a default line.") + `</div>`
+    + `<div class="fgroup"><div class="gh">If they don't</div>`
+    + fld("Lines when they fail", area("loseLines", (c?.loseLines || []).join("\n"), "So... you chose your own path.\nThat wasn't supposed to happen this way.", 3), "Leave empty for a default line.") + `</div>`
+    + `<div class="fgroup"><div class="gh">How the story changes</div>`
+    + `<div class="f2">` + fld("Heart if done (±)", inp("heartWin", c?.heartWin ?? 0, "", "number", 'min="-50" max="50"')) + fld("Heart if failed (±)", inp("heartLose", c?.heartLose ?? 0, "", "number", 'min="-50" max="50"')) + `</div>`
+    + `<div class="f2">` + fld("Feud between", sel("feudA", [["", "—"], ...PEOPLE_OPTS], c?.feudA)) + fld("and", sel("feudB", [["", "—"], ...PEOPLE_OPTS], c?.feudB)) + `</div>`
+    + `<div class="f2">` + fld("Feud if done (±)", inp("feudWin", c?.feudWin ?? 0, "", "number", 'min="-50" max="50"')) + fld("Feud if failed (±)", inp("feudLose", c?.feudLose ?? 0, "", "number", 'min="-50" max="50"')) + `</div>`
+    + `<div class="f2">` + fld("War if done", sel("warOnWin", YESNO, c?.warOnWin ? "1" : "0")) + fld("War if failed", sel("warOnFail", YESNO, c?.warOnFail ? "1" : "0")) + `</div>`
+    + fld("Then send, if done", sel("thenWin", others, c?.thenWin), "Branching: a different calling depending on what they did.")
+    + fld("Then send, if failed", sel("thenLose", others, c?.thenLose)) + `</div>`
+    + `<div class="fgroup"><div class="gh">When</div><div class="f2">`
+    + fld("Not before day", inp("fromDay", c?.fromDay ?? 1, "", "number", 'min="1" max="60"'))
+    + fld("Only as a follow-up", sel("followUpOnly", [["0", "No"], ["1", "Yes"]], c?.followUpOnly ? "1" : "0")) + `</div></div>`;
+  const v = await formDialog(c ? "Edit calling" : "Write a calling", html, "Save calling", f => {
+    const upd = () => f.querySelectorAll("[data-show]").forEach(el => {
+      const ok = el.dataset.show.split(",").some(cond => { const [k, val] = cond.split(":"); return f.elements[k]?.value === val; });
+      el.style.display = ok ? "" : "none";
+    });
+    f.addEventListener("change", upd); upd();
+  });
+  if (!v) return;
+  const goal = v.goal;
+  const thing = goal === "item" ? v.thing_item : goal === "kill" ? v.thing_kill : goal === "mine" ? v.thing_mine : goal === "pvp" || goal === "peace" ? v.thing_people : "";
+  const calling = { id: c?.id || "", title: v.title, story: v.story, target: v.ttype === "player" ? "player:" + (v.pname || "").trim() : v.ttype, goal, thing,
+    count: v.count, take: v.take === "1", x: v.x, z: v.z, radius: v.radius, dim: v.dim, hours: v.hours, rewardItem: v.rewardItem, rewardCount: v.rewardCount, rewardXp: v.rewardXp,
+    winLines: v.winLines, loseLines: v.loseLines, heartWin: v.heartWin, heartLose: v.heartLose, feudA: v.feudA, feudB: v.feudB, feudWin: v.feudWin, feudLose: v.feudLose,
+    warOnWin: v.warOnWin === "1", warOnFail: v.warOnFail === "1", thenWin: v.thenWin, thenLose: v.thenLose, fromDay: v.fromDay, followUpOnly: v.followUpOnly === "1" };
+  if (await action({ action: "story_calling_save", calling })) loadLore();
+}
+$("#loreBox").addEventListener("click", async e => {
+  const b = e.target.closest("[data-story]"); if (!b) return;
+  const k = b.dataset.story, id = b.dataset.id, pool = storyData?.pool || [];
+  let ok = false;
+  if (k === "start" || k === "edit") {
+    const ch = k === "edit" ? storyData?.chapter : null;
+    const v = await formDialog(ch ? "Edit chapter" : "Start a new chapter", chapterForm(ch), ch ? "Save" : "Start the chapter");
+    if (v) ok = await action({ action: ch ? "story_edit" : "story_start", ...v, auto: v.auto === "1" });
+  } else if (k === "end") {
+    const c = await choose("End the chapter now?", "Callings still running stop without rewards. You'll get the summary right away.", [{ key: "y", label: "End it and get the summary", cls: "red" }]);
+    if (c) ok = await action({ action: "story_end" });
+  } else if (k === "new") return editCalling(null);
+  else if (k === "editc") return editCalling(pool.find(p => p.id === id));
+  else if (k === "del") {
+    const c = await choose("Delete this calling?", pool.find(p => p.id === id)?.title || "", [{ key: "y", label: "Delete", cls: "red" }]);
+    if (c) ok = await action({ action: "story_calling_delete", id });
+  } else if (k === "up" || k === "down") ok = await action({ action: "story_calling_move", id, by: k === "up" ? -1 : 1 });
+  else if (k === "send") {
+    const c = pool.find(p => p.id === id);
+    const t = await choose("Send \"" + (c?.title || "") + "\" now", "Who should get it?", [{ key: "_", label: "As written (" + targetLabel(c?.target) + ")", cls: "gold" }, { key: "everyone", label: "Everyone online" },
+      ...PEOPLE_OPTS.map(([k2, v2]) => ({ key: "people:" + k2, label: "Everyone of " + v2 })), { key: "random", label: "One random player" }, { key: "player", label: "One player…" }]);
+    if (!t) return;
+    let target = t === "_" ? "" : t;
+    if (t === "player") { const v = await ask("Send to one player", [{ name: "name", label: "Their Minecraft name", placeholder: "Name" }], "Send"); if (!v?.name) return; target = "player:" + v.name.trim(); }
+    ok = await action({ action: "story_send", id, target });
+  } else if (k === "cancel") {
+    const c = await choose("Cancel this calling?", "No reward and no change to the story.", [{ key: "y", label: "Cancel it", cls: "red" }]);
+    if (c) ok = await action({ action: "story_cancel", uid: b.dataset.uid });
+  } else if (k === "clearused") ok = await action({ action: "story_clear_used" });
+  else if (k === "summary") {
+    const a = storyData.archive[+b.dataset.i];
+    await formDialog(a.title, `<pre class="summary-pre">${esc(a.summary)}</pre><div class="actions"><button type="button" class="btn gold" id="sumCopy">Copy</button><button type="button" class="btn" id="sumSave">Save as file</button></div>`, null, f => {
+      f.querySelector("#sumCopy").onclick = async () => { try { await navigator.clipboard.writeText(a.summary); toast("Copied"); } catch { toast("Couldn't copy. Press and hold the text instead."); } };
+      f.querySelector("#sumSave").onclick = () => { const u = URL.createObjectURL(new Blob([a.summary], { type: "text/plain" })); const l = document.createElement("a"); l.href = u; l.download = a.title.replace(/[^\w ]+/g, "") + " summary.txt"; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+    });
   }
   if (ok) loadLore();
 });

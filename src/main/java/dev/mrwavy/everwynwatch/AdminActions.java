@@ -50,6 +50,18 @@ final class AdminActions {
             case "lore_end_war" -> s.lore.endWarNow();
             case "lore_heart" -> s.lore.setHeart(num(req, "value"));
             case "lore_calm" -> s.lore.calmAll();
+            case "story_start" -> s.story.startChapter(str(req, "title"), opt(req, "intro"), Story.num(req, "days", 14), Story.num(req, "minPlayers", 4),
+                    Story.num(req, "perDay", 2), !req.has("auto") || Story.bool(req, "auto"));
+            case "story_edit" -> s.story.editChapter(req.has("title") ? str(req, "title") : null, req.has("intro") ? opt(req, "intro") : null,
+                    req.has("days") ? Story.num(req, "days", 14) : null, req.has("minPlayers") ? Story.num(req, "minPlayers", 4) : null,
+                    req.has("perDay") ? Story.num(req, "perDay", 2) : null, req.has("auto") ? Story.bool(req, "auto") : null);
+            case "story_end" -> s.story.endChapter("You ended the chapter");
+            case "story_calling_save" -> s.story.saveCalling(req.getAsJsonObject("calling"));
+            case "story_calling_delete" -> s.story.deleteCalling(str(req, "id"));
+            case "story_calling_move" -> s.story.moveCalling(str(req, "id"), Story.num(req, "by", 0));
+            case "story_send" -> s.story.sendNow(str(req, "id"), opt(req, "target"));
+            case "story_cancel" -> s.story.cancel(str(req, "uid"));
+            case "story_clear_used" -> s.story.clearUsed();
             case "lore_settings" -> {
                 if (req.has("enabled")) s.cfg.loreEnabled = req.get("enabled").getAsBoolean();
                 if (req.has("broadcast")) s.cfg.loreBroadcast = req.get("broadcast").getAsBoolean();
@@ -471,6 +483,10 @@ final class AdminActions {
         ServerPlayerEntity p = server.getPlayerManager().getPlayer(str(req, field));
         if (p == null) throw new IllegalArgumentException("That player isn't online");
         return p;
+    }
+
+    private static String opt(JsonObject o, String key) {
+        return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : "";
     }
 
     private static String str(JsonObject o, String key) {

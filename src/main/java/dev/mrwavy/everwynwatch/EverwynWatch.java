@@ -71,9 +71,30 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             return true;
         });
 
+        // Story: mined blocks count for callings
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+            if (s.story != null && player instanceof ServerPlayerEntity sp)
+                safe("story mine", () -> s.story.onMine(sp, net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).toString()));
+        });
+        // Story: /calling shows a player their callings
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            for (String name : new String[]{"calling", "callings"}) {
+                dispatcher.register(net.minecraft.server.command.CommandManager.literal(name).executes(ctx -> {
+                    ServerPlayerEntity p = ctx.getSource().getPlayer();
+                    if (p == null || s.story == null) {
+                        ctx.getSource().sendFeedback(() -> Text.literal("Only players have callings."), false);
+                        return 0;
+                    }
+                    for (Text line : s.story.describeFor(p)) p.sendMessage(line, false);
+                    return 1;
+                }));
+            }
+        });
+
         // Join / leave alerts
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayerEntity p = handler.getPlayer();
+            if (s.story != null) safe("story join", () -> s.story.onJoin(p));
             String name = p.getGameProfile().getName();
             int online = server.getPlayerManager().getCurrentPlayerCount();
             boolean first = p.getStatHandler().getStat(Stats.CUSTOM.getOrCreateStat(Stats.LEAVE_GAME)) == 0;
@@ -91,7 +112,8 @@ public class EverwynWatch implements DedicatedServerModInitializer {
 
         // Deaths
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            // The lore keeper hears about player kills and great beasts slain
+            // The lore keeper hears about player kills and great beasts slain; the story counts kills for callings
+            if (s.story != null && source.getAttacker() instanceof ServerPlayerEntity killer && entity != killer) safe("story kill", () -> s.story.onKill(killer, entity));
             if (s.lore != null && source.getAttacker() instanceof ServerPlayerEntity killer) {
                 if (entity instanceof ServerPlayerEntity victim) {
                     if (victim != killer) safe("lore pvp", () -> s.lore.onPlayerKill(killer, victim));
@@ -174,6 +196,7 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             s.lore = new Lore(server, config, s.events, configDir.resolve("everwyn-watch-lore.json"));
             s.lore.start();
             s.suspicious.lore = s.lore;
+            s.story = new Story(server, s.lore, s.events, configDir.resolve("everwyn-watch-story.json"));
             s.boards = new Leaderboards(server, cacheDir.resolve("stats-history.json"));
             s.snapshotter = new Snapshotter(server, config, s.markers, s.challenges);
             s.scheduler = new Scheduler(s, configDir.resolve("everwyn-watch-schedule.json"));
@@ -212,6 +235,8 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             web = null;
             if (s.challenges != null) s.challenges.shutdown();
             if (s.suspicious != null) s.suspicious.stop();
+            if (s.story != null) s.story.stop();
+            s.story = null;
             if (s.lore != null) s.lore.stop();
             LedgerFix.bridge = null;
             StaffLimits.instance = null;
@@ -242,6 +267,7 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             safe("schedules", s.scheduler::tick);
             safe("restart", s.restart::tick);
             safe("voice", () -> VoiceBridge.tick(server));
+            if (s.story != null) safe("story", s.story::tick);
             if (++tickCounter >= Math.max(5, config.snapshotIntervalTicks)) {
                 tickCounter = 0;
                 safe("snapshot", s.snapshotter::refresh);

@@ -23,6 +23,7 @@ final class Services {
     Suspicious suspicious;
     StaffLimits limits;
     Lore lore;
+    Story story;
     CrashReports crashes;
     final SchematicPlacer schematics = new SchematicPlacer();
 }

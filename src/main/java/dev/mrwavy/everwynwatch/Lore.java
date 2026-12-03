@@ -394,7 +394,7 @@ final class Lore {
         e.addProperty("title", title);
         e.addProperty("text", text);
         chronicle.addFirst(e);
-        while (chronicle.size() > 300) chronicle.pollLast();
+        while (chronicle.size() > 1500) chronicle.pollLast();
         announce(kind, title, text);
     }
 
@@ -402,7 +402,7 @@ final class Lore {
         events.add("event", null, "Chronicle: " + title + ". " + text);
         if (!cfg.loreBroadcast) return;
         long now = System.currentTimeMillis();
-        boolean big = kind.equals("war") || kind.equals("heart") || kind.equals("feud") || kind.equals("hero") || kind.equals("owner") || kind.equals("rival");
+        boolean big = kind.equals("war") || kind.equals("calling") || kind.equals("chapter") || kind.equals("heart") || kind.equals("feud") || kind.equals("hero") || kind.equals("owner") || kind.equals("rival");
         if (!big && now - lastBroadcast < 3 * 60_000L) return; // keep chat readable: small news at most every 3 minutes
         lastBroadcast = now;
         Text msg = Text.literal("✦ " + title + " ✦ ").formatted(Formatting.GOLD, Formatting.BOLD)
@@ -463,6 +463,87 @@ final class Lore {
         write("feud", "A great peace", "Envoys of every people meet beneath the Heart of Everwyn. Old grudges are set aside, for now.");
         save();
         return "All feuds calmed";
+    }
+
+    /* ---------------- used by the story (chapters and callings) ---------------- */
+
+    /** The people a player belongs to, if known. */
+    People peopleFor(String name) {
+        return peopleOf(name);
+    }
+
+    People peopleFor(ServerPlayerEntity p) {
+        return people(p);
+    }
+
+    /** Writes a Chronicle entry and announces it like any other. */
+    void chronicle(String kind, String title, String text) {
+        write(kind, title, "%s", text);
+    }
+
+    /** Writes a Chronicle entry without announcing it in chat (the story already told the players). */
+    synchronized void chronicleQuiet(String kind, String title, String text) {
+        JsonObject e = new JsonObject();
+        e.addProperty("time", System.currentTimeMillis());
+        e.addProperty("kind", kind);
+        e.addProperty("title", title);
+        e.addProperty("text", text);
+        chronicle.addFirst(e);
+        while (chronicle.size() > 1500) chronicle.pollLast();
+        events.add("event", null, "Chronicle: " + title + ". " + text);
+        save();
+    }
+
+    synchronized void storyHeart(double by) {
+        if (by != 0) heart(by);
+        save();
+    }
+
+    synchronized void storyFeud(String a, String b, double by) {
+        People pa = parse(a), pb = parse(b);
+        if (pa == null || pb == null || pa == pb || by == 0) return;
+        if (by > 0) raise(pa, pb, by);
+        else calm(pa, pb, -by);
+        save();
+    }
+
+    synchronized void storyWar(String a, String b, String why) {
+        People pa = parse(a), pb = parse(b);
+        if (pa == null || pb == null || pa == pb || war != null) return;
+        startWar(pa, pb, why);
+        save();
+    }
+
+    static People parse(String s) {
+        if (s == null || s.isBlank()) return null;
+        try {
+            return People.valueOf(s.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    synchronized double heartNow() {
+        return heart;
+    }
+
+    synchronized Map<String, Double> feudsNow() {
+        return new LinkedHashMap<>(feuds);
+    }
+
+    synchronized double feud(People a, People b) {
+        return feuds.getOrDefault(key(a, b), 0.0);
+    }
+
+    synchronized boolean atWar() {
+        return war != null;
+    }
+
+    /** Chronicle entries since a time, oldest first (for the chapter summary). */
+    synchronized List<JsonObject> chronicleSince(long since) {
+        List<JsonObject> out = new java.util.ArrayList<>();
+        for (JsonObject e : chronicle) if (e.get("time").getAsLong() >= since) out.add(0, e.deepCopy());
+        return out;
     }
 
     /* ---------------- app ---------------- */
