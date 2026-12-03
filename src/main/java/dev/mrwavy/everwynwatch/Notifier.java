@@ -31,6 +31,7 @@ final class Notifier {
                 case "lag" -> cfg.notifyLag;
                 case "server" -> cfg.notifyServer;
                 case "crash" -> cfg.notifyCrash;
+                case "suspicious" -> cfg.notifySuspicious;
                 default -> false;
             };
             if (!on) return;

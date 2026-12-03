@@ -59,6 +59,8 @@ public class WatchConfig {
     /** Server health alerts */
     public boolean notifyLag = true;
     public boolean notifyServer = true;
+    /** Phone alert when someone takes from another player's chest, breaks their blocks or kills their pet. */
+    public boolean notifySuspicious = true;
     public double lagTpsThreshold = 15.0;
 
     /** Automated hostile population protection. Loaded mobs only, every 10 seconds. */
@@ -95,6 +97,13 @@ public class WatchConfig {
     public boolean discordDeaths = true;
     public boolean discordEvents = true;
     public boolean discordServer = true;
+
+    /** Watch Ledger for theft, griefing and pet killing (needs the Ledger mod). */
+    public boolean suspiciousAlerts = true;
+    /** How many of another player's blocks someone must break (within 15 minutes) before it counts as griefing. */
+    public int griefBlocks = 8;
+    /** Pairs of players who share their things ("Name1+Name2"); no alerts between them. Same FTB team counts too. */
+    public java.util.List<String> trustedPairs = new java.util.ArrayList<>();
 
     /** Extra logins for helpers. Roles: admin, helper, viewer. Managed from the app. */
     public java.util.List<AccountEntry> accounts = new java.util.ArrayList<>();

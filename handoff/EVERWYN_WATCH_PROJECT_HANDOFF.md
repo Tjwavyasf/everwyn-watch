@@ -1,6 +1,11 @@
 # Everwyn App (formerly Everwyn Watch) — Project Handoff
 
-## READ THIS FIRST — state on 2026-11-08 (version 2.0.1)
+## READ THIS FIRST — state on 2026-12-03 (version 2.6.0)
+
+- **Since 2.0.1** (details in `EVERWYN_WATCH_CHANGELOG.md`): 2.3.x death saved on respawn + config-overwrite fix; 2.4.0 moderators (role `helper`) can only watch, kick and unwhitelist, full per-player Ledger history; 2.5.0 app restyled to match https://everwynsmp.online (rule in AGENTS.md); 2.6.0 Ledger save fix (first mixin), suspicious activity alerts, X-ray check, chest history.
+- **Direct download** of the newest build: release `everwyn-app-latest` (published by the workflow on every push to `everwyn-app`): `.../releases/download/everwyn-app-latest/everwyn-watch.jar`.
+- **Live server facts from the owner's log:** Ledger 1.3.18 (1.20.1 backport) with SQLite; FTB Teams installed; app port 9063 (config was once reset to 8125 by the old config bug).
+
 
 - **Newest code:** branch **`everwyn-app`** of `Tjwavyasf/everwyn-watch`. Every feature branch was built on the previous one, so `everwyn-app` contains everything:
   `claude/funny-feynman-ifcll1` (1.9.0 3D map) → `everwyn-1.9.2` (1.9.2 admin tools, 1.9.3 death fix) → `everwyn-real-blocks` (1.10.0) → `everwyn-crash-reports` (1.11.0) → `everwyn-follow-cam` (1.12.0) → `everwyn-spawn-ledger` (1.13.0) → `everwyn-inventory` (1.14.0) → **`everwyn-app` (2.0.0)**.

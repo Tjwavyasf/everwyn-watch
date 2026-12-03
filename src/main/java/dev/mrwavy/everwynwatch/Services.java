@@ -20,6 +20,7 @@ final class Services {
     Scheduler scheduler;
     RestartController restart;
     LedgerBridge ledger;
+    Suspicious suspicious;
     CrashReports crashes;
     final SchematicPlacer schematics = new SchematicPlacer();
 }

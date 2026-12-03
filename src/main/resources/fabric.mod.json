@@ -12,6 +12,7 @@
     "server": ["dev.mrwavy.everwynwatch.EverwynWatch"],
     "voicechat": ["dev.mrwavy.everwynwatch.VoicePlugin"]
   },
+  "mixins": ["everwyn-watch.mixins.json"],
   "depends": {
     "fabricloader": ">=0.14.21",
     "minecraft": "~1.20.1",

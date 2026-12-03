@@ -378,6 +378,16 @@ h2.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(
 .days label{background:rgba(27,20,38,.8)}
 .ach .achicon{background:#2a2235;box-shadow:inset 2px 2px 0 #140f1c,inset -2px -2px 0 #463b55}
 .ach.done .achicon{background:#6b4a1c;box-shadow:inset 2px 2px 0 #3d2a10,inset -2px -2px 0 var(--gold),0 0 10px rgba(227,184,102,.4)}
+nav button{position:relative}
+nav button.badge::after{content:"";position:absolute;top:6px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--night),0 0 8px var(--red)}
+.alert{border-left:3px solid var(--gold)} .alert.theft{border-left-color:var(--red)} .alert.pet{border-left-color:#a083ee}
+.alert .atext{font-weight:700;color:#fff3d6}
+.alert .aitems{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.alert .aitems .slot{width:30px}
+.xrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(227,184,102,.1);cursor:pointer}
+.tag.lv2{background:rgba(224,86,111,.2);color:#ffb3c1;box-shadow:inset 0 0 0 1px rgba(224,86,111,.6)}
+.tag.lv1{background:rgba(227,184,102,.18);color:var(--gold2)}
+.tag.bad{background:rgba(224,86,111,.2);color:#ffb3c1}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}
 </style>
 </head>
@@ -470,6 +480,7 @@ h2.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(
     <section class="view hidden" id="view-server">
       <div class="wrap">
         <div class="card banner hidden" id="restartBanner"></div>
+        <div id="watchBox"></div>
         <div class="stats" id="perfNow"></div>
         <div class="filters" id="perfRange" style="margin-top:10px"></div>
         <div class="card" style="padding:10px"><div class="l pix" style="font-size:10px;color:var(--muted)">TPS (20 is perfect)</div><canvas class="chart" id="chartTps"></canvas></div>
@@ -657,6 +668,7 @@ function setOnline(v) {
 }
 
 function onState() {
+  updateAlertBadge();
   $("#title").textContent = state.serverName || "Everwyn";
   $("#onlinePill").textContent = `${state.players.length}/${state.maxPlayers} online`;
   const tps = state.tps ?? 20, col = tps >= 19 ? "var(--grass)" : tps >= 15 ? "var(--gold)" : "var(--red)";
@@ -683,7 +695,7 @@ function showView(v) {
   if (v === "map") { resizeMap(); pollMobsOnce(); }
   if (v === "deaths") loadDeaths();
   if (v === "players") loadBoard();
-  if (v === "server") { lastPub = state?.publicLeaderboard; loadPerf(); loadAccounts(); renderServerTab(); loadPack(); loadRestartStatus(); loadCrashes(); renderLadderBox(); }
+  if (v === "server") { loadAlerts(); lastPub = state?.publicLeaderboard; loadPerf(); loadAccounts(); renderServerTab(); loadPack(); loadRestartStatus(); loadCrashes(); renderLadderBox(); }
 }
 $("#tipClose").addEventListener("click", () => { store.set("ew_tip", "1"); $("#installTip").classList.add("hidden"); });
 
@@ -768,7 +780,7 @@ async function waypointMenu(w) {
     buttons.push({ key: "all", label: "Send to everyone's Xaero's", cls: "green" });
     buttons.push({ key: "one", label: "Send to one player" });
   }
-  if (isStaff()) buttons.push({ key: "ledger", label: "Who changed this area? (Ledger)" });
+  if (isStaff()) buttons.push({ key: "ledger", label: "Who changed this area? (Ledger)" }, { key: "chests", label: "Chests here: who took what" });
   if (canAll()) {
     buttons.push({ key: "pkg", label: "Drop care package here" });
     buttons.push({ key: "wave", label: "Mob wave challenge here" });
@@ -777,6 +789,7 @@ async function waypointMenu(w) {
   const k = await choose(w.name, `${dimName(w.dim)} · ${w.x}, ${w.y}, ${w.z}`, buttons);
   if (k === "map") goTo(w.dim, w.x + .5, w.z + .5);
   else if (k === "ledger") openLedger(w.dim, w.x, w.y, w.z);
+  else if (k === "chests") openChests(w.dim, w.x, w.z);
   else if (k === "pkg") openBuilder("package", { name: w.name, dim: w.dim, x: w.x, y: w.y, z: w.z });
   else if (k === "wave") openBuilder("wave", { name: w.name, dim: w.dim, x: w.x, y: w.y, z: w.z });
   else if (k === "all") action({ action: "waypoint_share", id: w.id, to: "all" });
@@ -1442,7 +1455,7 @@ async function mapSpotMenu(dim, x, y, z) {
   let schem = null;
   if (canAll()) { try { const r = await api("/api/schematic"); if (r.ok) schem = await r.json(); } catch (e) {} }
   if (canDo("waypoint_add")) buttons.push({ key: "wp", label: "Drop a waypoint here", cls: "green" });
-  if (isStaff()) buttons.push({ key: "ledger", label: "Who changed this area? (Ledger)" });
+  if (isStaff()) buttons.push({ key: "ledger", label: "Who changed this area? (Ledger)" }, { key: "chests", label: "Chests here: who took what" });
   if (canAll()) { buttons.push({ key: "pkg", label: "Care package here" }); buttons.push({ key: "wave", label: "Mob wave challenge here" }); }
   if (isStaff()) buttons.push({ key: "chest", label: "Open the chest/container here" });
   if (canDo("spawn_mob")) buttons.push({ key: "spawn", label: "Spawn a mob here" });
@@ -1451,6 +1464,7 @@ async function mapSpotMenu(dim, x, y, z) {
   const k = await choose(`${dimName(dim)} · ${x}, ${z}`, "", buttons);
   if (k === "wp") addWaypoint(dim, x, y, z, "");
   else if (k === "ledger") openLedger(dim, x, y, z);
+  else if (k === "chests") openChests(dim, x, z);
   else if (k === "pkg") openBuilder("package", { name: "Care package", dim, x, y, z });
   else if (k === "wave") openBuilder("wave", { name: "", dim, x, y, z });
   else if (k === "schem") placeSchematic(dim, x, y, z, schem);
@@ -1846,11 +1860,11 @@ async function placeSchematic(dim, x, y, z, status) {
 const LEDGER_VERBS = { "block-break": "broke", "block-place": "placed", "block-change": "changed", "item-insert": "put in", "item-remove": "took out",
   "item-pick-up": "picked up", "item-drop": "dropped", "entity-kill": "killed", "entity-change": "changed", "entity-mount": "rode", "entity-dismount": "got off" };
 let L = null;
-function openLedger(dim, x, y, z, player = null) {
+function openLedger(dim, x, y, z, player = null, radius = null, kind = "") {
   sheetPlayer = null; openDeathData = null;
   sheetMode = "ledger";
   // With a player: everything they did, in every world (radius 0). Without: changes around this spot.
-  L = { dim, x, y, z, radius: player ? 0 : 8, hours: 0, player, kind: "", data: null };
+  L = { dim, x, y, z, radius: radius ?? (player ? 0 : 8), hours: 0, player, kind, data: null };
   renderLedger(); loadLedger();
 }
 async function loadLedger(more = false) {
@@ -1888,7 +1902,7 @@ function renderLedger() {
   else if (d.error) b += `<div class="note bad">${esc(d.error)}</div>`;
   else {
     const names = Object.entries(d.byPlayer || {}).sort((a, c) => c[1] - a[1]);
-    if (L.radius === 0) b += `<div class="note" style="margin-top:8px">Everything <b>${esc(L.player)}</b> broke, placed, took or put anywhere, newest first. Tap a line to look around that spot.</div>`;
+    if (L.radius === 0) b += `<div class="note" style="margin-top:8px">Everything <b>${esc(L.player)}</b> broke, placed, took or put anywhere, newest first. Tap a line to look around that spot, or a chest line to see that chest's history.</div>`;
     b += `<div class="filters" style="margin-top:6px"><button class="chip ${!L.player ? "on" : ""}" data-lp="">Everyone</button>${
       (L.player && !names.find(n => n[0] === L.player) ? [[L.player, 0]] : []).concat(names).map(([n, c]) => `<button class="chip ${L.player === n ? "on" : ""}" data-lp="${esc(n)}">${esc(n)}${c ? " · " + c : ""}</button>`).join("")}</div>`;
     if (!d.actions.length) b += `<div class="empty">No changes recorded here for that time</div>`;
@@ -1896,7 +1910,9 @@ function renderLedger() {
       if (canAll() && L.radius > 0) b += `<div class="actions" style="margin:10px 0"><button class="btn red" data-a="lrb" style="grid-column:1/-1">Undo ${L.player ? esc(L.player) + "'s" : "these"} changes</button></div>`;
       b += d.actions.map(a => {
         const obj = a.object && !/:air$/.test(a.object) ? a.object : a.oldObject;
-        const spot = L.radius === 0 ? ` data-lgo="${esc(a.dim || L.dim)}|${a.x}|${a.y}|${a.z}" style="cursor:pointer"` : "";
+        const isItem = a.action === "item-insert" || a.action === "item-remove";
+        const spot = isItem ? ` data-chest="${esc(a.dim || L.dim)}|${a.x}|${a.y}|${a.z}" style="cursor:pointer"`
+          : L.radius === 0 ? ` data-lgo="${esc(a.dim || L.dim)}|${a.x}|${a.y}|${a.z}" style="cursor:pointer"` : "";
         return `<div class="lrow"${spot}><div class="slot">${itemFace(obj)}</div><div class="pmain">
           <div><b>${esc(a.who)}</b> ${esc(LEDGER_VERBS[a.action] || a.action)} ${esc(nameOf(obj))}${a.rolledBack ? ' <span class="tag">undone</span>' : ""}</div>
           <div class="sub">${a.time ? ago(a.time) : ""} · ${L.radius === 0 && a.dim ? esc(dimName(a.dim)) + " · " : ""}${a.x}, ${a.y}, ${a.z}</div></div></div>`;
@@ -1914,6 +1930,202 @@ async function ledgerRollback() {
     [{ key: "yes", label: "Undo", cls: "red" }]) !== "yes") return;
   if (await action({ action: "ledger_rollback", dim: L.dim, x: L.x, y: L.y, z: L.z, radius: L.radius, hours, player: L.player || "" })) setTimeout(loadLedger, 4000);
 }
+
+/* ---------- griefer watch: alerts, X-ray check, chest history ---------- */
+let alertsData = null, xrayData = null, xrayDays = 30, xrayBusy = false, lastAlertSeenInState = 0;
+const seenAlert = () => +(store.get("ew_seen_alert") || 0);
+function updateAlertBadge() {
+  const b = document.querySelector('nav button[data-view="server"]');
+  if (b) b.classList.toggle("badge", isStaff() && (state?.lastAlert || 0) > seenAlert());
+  if (currentView === "server" && isStaff() && (state?.lastAlert || 0) !== lastAlertSeenInState) { lastAlertSeenInState = state?.lastAlert || 0; loadAlerts(); }
+}
+async function loadAlerts() {
+  if (!isStaff()) { $("#watchBox").innerHTML = ""; return; }
+  try { const r = await api("/api/alerts"); const d = await r.json(); alertsData = r.ok ? d : { error: d.error || "Couldn't load alerts" }; }
+  catch (e) { alertsData = { error: "Couldn't reach the server" }; }
+  renderWatch();
+  const top = Math.max(0, ...(alertsData.alerts || []).map(a => a.id || 0), state?.lastAlert || 0);
+  if (top > seenAlert()) store.set("ew_seen_alert", String(top));
+  updateAlertBadge();
+}
+const ALERT_KIND = { theft: "Took from a chest", grief: "Broke someone's build", pet: "Killed a pet" };
+function renderWatch() {
+  const box = $("#watchBox"); if (!box) return;
+  if (!isStaff()) { box.innerHTML = ""; return; }
+  const d = alertsData || {};
+  let h = `<h2 class="sec">Alerts</h2>`;
+  if (!alertsData) h += `<div class="card sub">Loading…</div>`;
+  else if (d.error) h += `<div class="note bad">${esc(d.error)}</div>`;
+  else if (d.ledger === "missing") h += `<div class="note warn">Alerts need the <b>Ledger</b> mod on the server. It records who breaks, places and takes what, and the app watches it for you.</div>`;
+  else {
+    if (!d.enabled) h += `<div class="note warn">Alerts are turned off.</div>`;
+    if (d.problem) h += `<div class="note bad">Last check had a problem: ${esc(d.problem)}</div>`;
+    const list = d.alerts || [];
+    if (!list.length) h += `<div class="card sub" style="white-space:normal">Nothing suspicious so far. The app checks every minute for players taking from someone else's chest, breaking blocks someone else placed (${d.griefBlocks || 8} or more) or killing someone's pet.</div>`;
+    h += list.slice(0, 30).map((a, i) => {
+      const items = Object.entries(a.items || {}).sort((p, q) => q[1] - p[1]).slice(0, 6);
+      return `<div class="card alert ${esc(a.kind)}">
+        <div class="sub" style="color:var(--gold)">${esc(ALERT_KIND[a.kind] || a.kind)} · ${ago(a.time)}</div>
+        <div class="atext">${esc(a.text)}</div>
+        <div class="sub">${esc(dimName(a.dim))} · ${a.x}, ${a.y}, ${a.z}</div>
+        ${a.kind !== "pet" && items.length ? `<div class="aitems">${items.map(([id, n]) => `<div class="slot" title="${esc(nameOf(id))}">${itemFace(id)}<span class="ct">${n > 1 ? n : ""}</span></div>`).join("")}</div>` : ""}
+        <div class="actions"><button class="btn gold small" data-alook="${i}">Look</button>${canAll() ? `<button class="btn small" data-atrust="${i}">They share</button>` : `<button class="btn small" data-ahist="${i}">${esc(a.who)}'s history</button>`}</div>
+      </div>`;
+    }).join("");
+    if (canAll()) {
+      h += `<div class="card"><label class="check"><input type="checkbox" id="alOn"${d.enabled ? " checked" : ""}> Watch for theft, griefing and pet killing</label>
+        <label class="check"><input type="checkbox" id="alNotify"${d.notify ? " checked" : ""}> Send me a phone alert</label>
+        <div class="field" style="margin-top:6px"><label>Blocks broken before it counts as griefing</label><input type="number" id="alGrief" min="1" max="500" value="${d.griefBlocks || 8}"></div>
+        <p class="hint">Players on the same FTB team never trigger alerts. Tap <b>They share</b> on an alert to stop alerts between two friends.</p>
+        ${(d.trusted || []).length ? `<div class="sub" style="margin:6px 0 4px">Sharing (no alerts):</div><div class="filters" style="flex-wrap:wrap">${d.trusted.map(p => `<button class="chip" data-untrust="${esc(p)}">${esc(p.replace("+", " & "))} ✕</button>`).join("")}</div>` : ""}
+        ${list.length ? `<div class="actions"><button class="btn small red" id="alClear" style="grid-column:1/-1">Clear all alerts</button></div>` : ""}</div>`;
+    }
+    if (d.ledgerFixed > 0) h += `<p class="hint">Ledger fix: ${d.ledgerFixed} unnamed player${d.ledgerFixed === 1 ? "" : "s"} added since the server started, so Ledger could save their records.</p>`;
+  }
+  h += `<h2 class="sec">X-ray check</h2><div class="card">
+    <p class="hint" style="margin-top:0">Compares how many diamonds and ancient debris each player mined with how much stone and netherrack they broke. Players who find far more ore than everyone else are probably using X-ray.</p>
+    <div class="filters">${[[7, "7 days"], [30, "30 days"], [90, "90 days"]].map(([n, l]) => `<button class="chip ${xrayDays === n ? "on" : ""}" data-xdays="${n}">${l}</button>`).join("")}</div>
+    <div class="actions"><button class="btn green" id="xrayRun" style="grid-column:1/-1"${xrayBusy ? " disabled" : ""}>${xrayBusy ? "Checking…" : xrayData ? "Check again" : "Run X-ray check"}</button></div>
+    <div id="xrayOut">${xrayHtml()}</div></div>`;
+  box.innerHTML = h;
+}
+function xrayHtml() {
+  const d = xrayData;
+  if (!d) return "";
+  if (d.error) return `<div class="note bad">${esc(d.error)}</div>`;
+  const ps = (d.players || []).filter(p => p.stone + p.nether + p.diamonds + p.debris > 0)
+    .sort((a, b) => b.level - a.level || b.diamondRate - a.diamondRate || b.debrisRate - a.debrisRate);
+  if (!ps.length) return `<div class="empty">No mining recorded in the last ${d.days} days</div>`;
+  const lv = ["Looks normal", "Worth a look", "Very likely X-ray"];
+  return `<p class="hint">Server average: ${d.avgDiamondRate} diamonds and ${d.avgDebrisRate} debris per 1,000 stone / netherrack. Tap a player to see what they broke.</p>` +
+    ps.map(p => `<div class="xrow" data-xp="${esc(p.name)}"><div class="pmain">
+      <div class="pname">${esc(p.name)} <span class="tag lv${p.level}">${lv[p.level]}</span></div>
+      <div class="sub" style="white-space:normal">${p.diamonds} diamond ore · ${p.stone.toLocaleString()} stone${p.stone ? ` · <b>${p.diamondRate}</b> per 1,000` : ""}</div>
+      ${p.debris || p.nether ? `<div class="sub" style="white-space:normal">${p.debris} ancient debris · ${p.nether.toLocaleString()} netherrack${p.nether ? ` · <b>${p.debrisRate}</b> per 1,000` : ""}</div>` : ""}
+      ${p.otherOres ? `<div class="sub">${p.otherOres} other ores</div>` : ""}</div></div>`).join("") +
+    `<p class="hint">Needs a fair amount of mining before it judges anyone, so new players show as normal. Always check their history before acting.</p>`;
+}
+async function runXray() {
+  if (xrayBusy) return;
+  xrayBusy = true; renderWatch();
+  try { const r = await api("/api/xray?days=" + xrayDays); const d = await r.json(); xrayData = r.ok ? d : { error: d.error || "Couldn't run the check" }; }
+  catch (e) { xrayData = { error: "Couldn't reach the server" }; }
+  xrayBusy = false; renderWatch();
+}
+$("#watchBox").addEventListener("change", e => {
+  if (e.target.id === "alOn") action({ action: "alert_settings", enabled: e.target.checked }).then(loadAlerts);
+  if (e.target.id === "alNotify") action({ action: "alert_settings", notify: e.target.checked }).then(loadAlerts);
+  if (e.target.id === "alGrief") { const n = Math.round(+e.target.value); if (n >= 1 && n <= 500) action({ action: "alert_settings", griefBlocks: n }).then(loadAlerts); else toast("Pick a number from 1 to 500"); }
+});
+$("#watchBox").addEventListener("click", async e => {
+  const t = e.target;
+  const list = alertsData?.alerts || [];
+  const look = t.closest("[data-alook]"), trust = t.closest("[data-atrust]"), hist = t.closest("[data-ahist]");
+  if (look) {
+    const a = list[+look.dataset.alook]; if (!a) return;
+    if (a.kind === "theft") openChest(a.dim, a.x, a.y, a.z);
+    else openLedger(a.dim, a.x, a.y, a.z, a.who, 16, a.kind === "pet" ? "entity-kill" : "block-break");
+  }
+  if (hist) { const a = list[+hist.dataset.ahist]; if (a) openLedger(a.dim, a.x, a.y, a.z, a.who); }
+  if (trust) {
+    const a = list[+trust.dataset.atrust]; if (!a) return;
+    if (await choose(`Do ${a.who} and ${a.victim} share?`, `No more alerts when one of them takes from or breaks the other's things. You can undo this below.`, [{ key: "yes", label: "They share", cls: "green" }]) !== "yes") return;
+    if (await action({ action: "alert_trust", a: a.who, b: a.victim })) loadAlerts();
+  }
+  const un = t.closest("[data-untrust]");
+  if (un && await action({ action: "alert_untrust", pair: un.dataset.untrust })) loadAlerts();
+  if (t.id === "alClear" && await choose("Clear all alerts?", "They disappear from the list. New ones still come in.", [{ key: "yes", label: "Clear", cls: "red" }]) === "yes") { if (await action({ action: "alerts_clear" })) loadAlerts(); }
+  const xd = t.closest("[data-xdays]");
+  if (xd) { xrayDays = +xd.dataset.xdays; xrayData = null; renderWatch(); runXray(); }
+  if (t.id === "xrayRun") runXray();
+  const xp = t.closest("[data-xp]");
+  if (xp) openLedger(state?.players?.find(p => p.name === xp.dataset.xp)?.dim || "minecraft:overworld", 0, 64, 0, xp.dataset.xp, 0, "block-break");
+});
+
+/* chest history */
+let CH = null;
+function openChests(dim, x, z) {
+  sheetPlayer = null; openDeathData = null; sheetMode = "chests";
+  CH = { list: true, dim, x, z, radius: 8, data: null };
+  renderChests(); loadChests();
+}
+async function loadChests() {
+  const c = CH;
+  if (state.ledger !== "ready") { c.data = { error: state.ledger === "missing" ? "Chest history needs the Ledger mod on the server." : "Ledger hasn't recorded anything yet." }; renderChests(); return; }
+  c.data = null; renderChests();
+  try {
+    const r = await api(`/api/containers?${new URLSearchParams({ dim: c.dim, x: c.x, z: c.z, radius: c.radius })}`); const d = await r.json();
+    if (CH === c) c.data = r.ok ? d : { error: d.error || "Couldn't load chests" };
+  } catch (e) { if (CH === c) c.data = { error: "Couldn't reach the server" }; }
+  renderChests();
+}
+function renderChests() {
+  if (sheetMode !== "chests" || !CH) return;
+  const d = CH.data;
+  let b = `<div class="filters">${[4, 8, 16, 32].map(r => `<button class="chip ${CH.radius === r ? "on" : ""}" data-chr="${r}">${r} blocks</button>`).join("")}</div>`;
+  if (!d) b += `<div class="empty">Searching…</div>`;
+  else if (d.error) b += `<div class="note bad">${esc(d.error)}</div>`;
+  else if (!d.containers.length) b += `<div class="empty">Nobody has taken from or put into a chest here</div>`;
+  else b += d.containers.map(c => {
+    const others = c.people.filter(p => p.took > 0 && c.placedBy && p.name.toLowerCase() !== c.placedBy.toLowerCase());
+    return `<div class="lrow" data-chest="${esc(CH.dim)}|${c.x}|${c.y}|${c.z}" style="cursor:pointer"><div class="slot">${itemFace(c.block || "minecraft:chest")}</div><div class="pmain">
+      <div><b>${esc(nameOf(c.block || "minecraft:chest"))}</b> at ${c.x}, ${c.y}, ${c.z}${others.length ? ' <span class="tag bad">taken by others</span>' : ""}</div>
+      <div class="sub">${c.placedBy ? "Placed by " + esc(c.placedBy) : "Placed before Ledger (or a loot chest)"} · used ${ago(c.last)}</div>
+      <div class="sub" style="white-space:normal">${c.people.map(p => `${esc(p.name)}: took ${p.took}, put ${p.put}`).join(" · ")}</div></div></div>`;
+  }).join("");
+  openPanel(`<div class="pmain"><div class="pname">Chests here</div><div class="sub">${esc(dimName(CH.dim))} · around ${CH.x}, ${CH.z}</div></div>`, b);
+}
+function openChest(dim, x, y, z) {
+  sheetPlayer = null; openDeathData = null; sheetMode = "chest";
+  CH = { list: false, dim, x: +x, y: +y, z: +z, data: null };
+  loadChest();
+}
+async function loadChest(more = false) {
+  const c = CH, old = more && c.data?.actions ? c.data : null;
+  if (state.ledger !== "ready") { c.data = { error: state.ledger === "missing" ? "Chest history needs the Ledger mod on the server." : "Ledger hasn't recorded anything yet." }; renderChest(); return; }
+  if (!old) { c.data = null; renderChest(); }
+  try {
+    const qs = new URLSearchParams({ dim: c.dim, x: c.x, y: c.y, z: c.z });
+    if (old && old.actions.length) qs.set("before", old.actions[old.actions.length - 1].id);
+    const r = await api("/api/chest?" + qs); const d = await r.json();
+    if (CH !== c) return;
+    if (!r.ok) c.data = old || { error: d.error || "Couldn't load this chest" };
+    else if (old) { old.actions = old.actions.concat(d.actions); old.more = d.more; c.data = old; }
+    else c.data = d;
+  } catch (e) { if (CH === c) c.data = old || { error: "Couldn't reach the server" }; }
+  renderChest();
+}
+function renderChest() {
+  if (sheetMode !== "chest" || !CH) return;
+  const d = CH.data;
+  let b = "";
+  if (!d) b = `<div class="empty">Loading…</div>`;
+  else if (d.error) b = `<div class="note bad">${esc(d.error)}</div>`;
+  else {
+    const owner = d.placedBy;
+    b += `<div class="note">${owner ? `Placed by <b>${esc(owner)}</b> ${d.placedTime ? ago(d.placedTime) : ""}.` : "Ledger didn't see who placed this (it was there before Ledger, or it's a loot chest)."} Lines marked <span class="tag bad">not theirs</span> are someone else taking from it.</div>`;
+    const totals = {};
+    for (const a of d.actions) { const k = a.who; totals[k] = totals[k] || [0, 0]; totals[k][a.took ? 0 : 1] += a.count; }
+    b += `<div class="filters" style="flex-wrap:wrap;margin-bottom:6px">${Object.entries(totals).map(([n, [t, p]]) => `<span class="chip">${esc(n)}: took ${t} · put ${p}</span>`).join("")}</div>`;
+    if (!d.actions.length) b += `<div class="empty">Nobody has used it yet</div>`;
+    b += d.actions.map(a => {
+      const notTheirs = a.took && owner && a.who.toLowerCase() !== owner.toLowerCase();
+      return `<div class="lrow"><div class="slot">${itemFace(a.item)}<span class="ct">${a.count > 1 ? a.count : ""}</span></div><div class="pmain">
+        <div><b>${esc(a.who)}</b> ${a.took ? "took" : "put in"} ${a.count} ${esc(nameOf(a.item))}${notTheirs ? ' <span class="tag bad">not theirs</span>' : ""}${a.rolledBack ? ' <span class="tag">undone</span>' : ""}</div>
+        <div class="sub">${a.time ? ago(a.time) : ""}</div></div></div>`;
+    }).join("");
+    if (d.more) b += `<div class="actions" style="margin:10px 0"><button class="btn" data-chmore="1" style="grid-column:1/-1">Load more</button></div>`;
+    b += `<div class="actions" style="margin-top:10px"><button class="btn" data-chall="1" style="grid-column:1/-1">Everything changed around here</button></div>`;
+  }
+  openPanel(`<div class="pmain"><div class="pname">${esc(nameOf(d?.block || "minecraft:chest"))} history</div><div class="sub">${esc(dimName(CH.dim))} · ${CH.x}, ${CH.y}, ${CH.z}</div></div>`, b);
+}
+$("#sheet").addEventListener("click", e => {
+  const ch = e.target.closest("[data-chest]"), chr = e.target.closest("[data-chr]"), chm = e.target.closest("[data-chmore]"), cha = e.target.closest("[data-chall]");
+  if (ch) { const [dim, x, y, z] = ch.dataset.chest.split("|"); openChest(dim, x, y, z); return; }
+  if (chr && CH) { CH.radius = +chr.dataset.chr; loadChests(); }
+  if (chm && CH) { chm.disabled = true; chm.textContent = "Loading…"; loadChest(true); }
+  if (cha && CH) openLedger(CH.dim, CH.x, CH.y, CH.z, null, 5);
+});
 
 /* ---------- movement trails ---------- */
 let trail = null;

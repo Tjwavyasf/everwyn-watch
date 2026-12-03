@@ -37,6 +37,16 @@ final class AdminActions {
                 yield "TOKEN:" + token;
             }
             case "account_remove" -> s.accounts.remove(str(req, "name"));
+            case "alert_trust" -> s.suspicious.trust(str(req, "a"), str(req, "b"));
+            case "alert_untrust" -> s.suspicious.untrust(str(req, "pair"));
+            case "alerts_clear" -> s.suspicious.clear();
+            case "alert_settings" -> {
+                if (req.has("enabled")) s.cfg.suspiciousAlerts = req.get("enabled").getAsBoolean();
+                if (req.has("notify")) s.cfg.notifySuspicious = req.get("notify").getAsBoolean();
+                if (req.has("griefBlocks")) s.cfg.griefBlocks = Math.max(1, Math.min(500, req.get("griefBlocks").getAsInt()));
+                s.cfg.save();
+                yield "Alert settings saved";
+            }
             case "account_role" -> s.accounts.setRole(str(req, "name"), str(req, "role"));
             case "clear_items" -> {
                 Integer cx = req.has("cx") ? (int) num(req, "cx") : null, cz = req.has("cz") ? (int) num(req, "cz") : null;

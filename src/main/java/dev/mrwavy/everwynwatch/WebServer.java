@@ -322,6 +322,24 @@ public final class WebServer {
                 String name = q.getOrDefault("player", "");
                 sendJson(ex, 200, onServer(() -> Inventories.get(s.server, name).toString(), 10));
             }
+            case "/api/alerts" -> {
+                if (!staff) { sendJson(ex, 403, error("Only staff can see alerts")); return; }
+                sendJson(ex, 200, s.suspicious == null ? "{\"alerts\":[]}" : s.suspicious.json().toString());
+            }
+            case "/api/xray" -> {
+                if (!staff) { sendJson(ex, 403, error("Only staff can run the X-ray check")); return; }
+                sendJson(ex, 200, s.ledger.xray((int) parseLong(q.get("days"), 30)).toString());
+            }
+            case "/api/containers" -> {
+                if (!staff) { sendJson(ex, 403, error("Only staff can see chest history")); return; }
+                sendJson(ex, 200, s.ledger.containers(q.getOrDefault("dim", "minecraft:overworld"), (int) parseLong(q.get("x"), 0),
+                        (int) parseLong(q.get("z"), 0), (int) parseLong(q.get("radius"), 8)).toString());
+            }
+            case "/api/chest" -> {
+                if (!staff) { sendJson(ex, 403, error("Only staff can see chest history")); return; }
+                sendJson(ex, 200, s.ledger.chest(q.getOrDefault("dim", "minecraft:overworld"), (int) parseLong(q.get("x"), 0),
+                        (int) parseLong(q.get("y"), 0), (int) parseLong(q.get("z"), 0), parseLong(q.get("before"), 0)).toString());
+            }
             case "/api/ledger" -> {
                 if (!staff) {
                     sendJson(ex, 403, error("Viewers can't use Ledger"));
