@@ -111,6 +111,8 @@ public class WatchConfig {
     public int staffCreativePerDay = 2;
     /** Times a day limited staff (and moderator logins in the app) may teleport. */
     public int staffTeleportPerDay = 2;
+    /** How long each creative use lasts (minutes). After that, or when the uses run out, they're put back in survival. */
+    public int staffCreativeMinutes = 30;
 
     /** The lore keeper: feuds between the peoples, Border Wars, rivals and the Heart of Everwyn, written into the Chronicle. */
     public boolean loreEnabled = true;
@@ -123,6 +125,12 @@ public class WatchConfig {
     public static class AccountEntry {
         public String name;
         public String token;
+        /** The one device (phone/browser) this login works on; empty until first use. The owner can reset it in the app. */
+        public String device;
+        public long deviceSince;
+        public long blockedTries;
+        public long lastBlocked;
+        public String lastBlockedIp;
         public String role;
         public long created;
     }

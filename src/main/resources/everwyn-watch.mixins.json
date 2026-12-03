@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "LedgerQueueMixin",
-    "CommandLimitMixin"
+    "CommandLimitMixin",
+    "AdvancementMixin"
   ],
   "injectors": {
     "defaultRequire": 0

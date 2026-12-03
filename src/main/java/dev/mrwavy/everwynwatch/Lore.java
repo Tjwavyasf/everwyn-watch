@@ -126,10 +126,21 @@ final class Lore {
                 before = peopleOf.put(name, found.name());
             }
             if (before == null && cfg.loreEnabled) {
-                write("arrival", "A new soul of " + found.plain(), pick(
-                        "%s was born among %s. The Chronicle opens a new page.",
-                        "%s has joined %s. Old allies take note, and so do old enemies.",
-                        "The bloodline of %2$s grows: %1$s has arrived."), name, found.display);
+                String[] lines = switch (found) {
+                    case VALEDORN -> new String[]{
+                            "%s knelt beneath the banner of the Iron Crown and rose a subject of Valedorn. Somewhere in the capital, a clerk dipped a quill and added one more name to the long rolls of the ambitious.",
+                            "Valedorn has a new son or daughter: %s. The Iron Crown asks only two things of its people, that they build and that they win, and it has never once asked politely."};
+                    case AELORIA -> new String[]{
+                            "The silver gates of the old courts opened for %s. Elves count their years in centuries, yet they marked this day all the same: a new voice beneath the trees, one more pair of eyes to watch over the failing Heart.",
+                            "A lantern of starlight was hung in the high boughs of Aeloria for %s. The elders remember every name. They have already begun to remember this one."};
+                    case BRIDGEBORN -> new String[]{
+                            "%s was born of earth and stars and belongs fully to neither, as all the Bridgeborn are. The border villages asked no questions. They know what it is to be feared by both crowns.",
+                            "Another child of the forbidden blood: %s has come to the border villages. In Valedorn they whisper about it, in Aeloria they look away, and among the Bridgeborn they simply set another place at the table."};
+                    case UNDERKIN -> new String[]{
+                            "Somewhere under the hills a lantern was lit for %s. The Underkin asked for no oath and offered no crown, only a seat at the long table and one piece of advice: up there, nobody owes you anything.",
+                            "%s has gone below. The Underkin owe nothing to either crown, and now neither does %1$s. The tunnels are dark, the deals are quiet, and the hills keep every secret."};
+                };
+                write("arrival", "A new soul among " + found.display, pick(lines), name);
             }
             return found;
         }
@@ -154,6 +165,10 @@ final class Lore {
         return p == null ? name : name + " of " + p.plain();
     }
 
+    private static String cap(String s) {
+        return s == null || s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
     /* ---------------- what happens in the world ---------------- */
 
     /** Server thread: a player killed another player. */
@@ -171,22 +186,31 @@ final class Lore {
                     boolean aWon = war.get("a").getAsString().equals(pk.name());
                     String f = aWon ? "scoreA" : "scoreB";
                     war.addProperty(f, war.get(f).getAsInt() + 1);
-                    write("war", "Blood on the border", "%s struck down %s %s. The war stands %s.", who(k, pk), who(v, pv), where, warScore());
+                    write("war", "Blood on the border", pick(
+                            "%1$s brought down %2$s %3$s. A cheer went up on one side of the border and a cry of grief on the other. The war stands at %4$s.",
+                            "Another life given to the Border War: %2$s fell to %1$s %3$s, and the crows did not wait long. The war stands at %4$s.",
+                            "%1$s did not hesitate. %2$s went down %3$s, and somewhere a war drum beat once, for the living. The war stands at %4$s."),
+                            who(k, pk), who(v, pv), where, warScore());
                 } else {
                     raise(pk, pv, 12);
                     write("pvp", "Steel between peoples", pick(
-                            "%s slew %s %s. In %s, the tale is already being told.",
-                            "%s cut down %s %s. %s will not forget this.",
-                            "%s fell to %s's blade %s. Word travels fast through %s."),
-                            pk == null ? k : who(k, pk), who(v, pv), where, pv.seat);
+                            "%1$s cut down %2$s %3$s. By morning the tale had reached %4$s, and it grew darker with every telling.",
+                            "Steel rang out %3$s, and when it was quiet again, %2$s lay still. %1$s walked away without looking back. %5$s will not forget that name.",
+                            "It was over in moments. %1$s struck, %2$s fell, and %3$s a new grudge took root between two peoples who already had too many.",
+                            "They say %2$s never saw the blade coming. %1$s did not stay to watch them fall %3$s. In %4$s, they are already sharpening theirs."),
+                            who(k, pk), who(v, pv), where, pv.seat, cap(pv.display));
                 }
             } else if (pk != null && pk == pv) {
                 heart(-1);
                 write("pvp", "Kinslaying", pick(
-                        "%s killed their own kin, %s, %s. %s is shaken.",
-                        "Blood within %4$s: %1$s slew %2$s %3$s."), k, v, where, pk.display);
+                        "Blood was spilled within %3$s. %1$s killed their own kin, %2$s, %4$s. The elders say nothing good has ever grown from such a seed.",
+                        "%1$s raised a blade against %2$s, one of their own, and struck true %4$s. In %5$s doors were barred that night, and voices were kept low.",
+                        "Of all the deaths the Chronicle records, these are the ones it hates to write: %1$s slew %2$s, kin of the same blood, %4$s."),
+                        k, v, pk.display, where, pk.seat);
             } else {
-                write("pvp", "A life taken", "%s killed %s %s.", who(k, pk), who(v, pv), where);
+                write("pvp", "A life taken", pick(
+                        "%1$s killed %2$s %3$s. No banner claims either of them, but the Chronicle remembers all the same.",
+                        "%2$s fell to %1$s %3$s. Whatever lay between them, it ended in blood."), who(k, pk), who(v, pv), where);
             }
         }
         save();
@@ -197,12 +221,14 @@ final class Lore {
         if (!cfg.loreEnabled) return;
         People pk = people(killer);
         String name = boss.getDisplayName().getString();
+        String article = name.matches("(?i)^(the|a|an) .*") ? "" : "the ";
         synchronized (this) {
             heart(BOSSES.contains(Registries.ENTITY_TYPE.getId(boss.getType()).toString()) ? 5 : 3);
             write("hero", "A great beast falls", pick(
-                    "%s has slain %s %s. The Heart of Everwyn stirs at the news.",
-                    "Songs will be sung of %s, who brought down %s %s.",
-                    "%s defeated %s %s. Even rival crowns raise a cup tonight."), who(killer.getGameProfile().getName(), pk), name, place(killer));
+                    "%1$s faced %2$s %3$s and lived to tell of it. The beast is dead. Far away, the Heart of Everwyn glowed a little warmer, as if it had been holding its breath.",
+                    "They will sing of this in every hall from the Iron Crown's keep to the deepest tunnel under the hills: %1$s slew %2$s %3$s. For one night, even old enemies drank to the same name.",
+                    "%4$s is no more. %1$s stood over its body %3$s, bloodied and breathing hard, and the Heart of Everwyn answered with a pulse of light that every people felt in their bones."),
+                    who(killer.getGameProfile().getName(), pk), article + name, place(killer), cap(article + name));
             if (pk != null) for (People other : People.values()) if (other != pk) calm(pk, other, 4);
         }
         save();
@@ -218,24 +244,33 @@ final class Lore {
     void onCrime(String kind, String thief, String victim, String dim, int x, int y, int z) {
         if (!cfg.loreEnabled) return;
         People pt = peopleOf(thief), pv = peopleOf(victim);
-        String where = "near " + x + ", " + z + (dim != null && !dim.endsWith("overworld") ? " (" + LedgerBridge.dimShort(dim) + ")" : "");
+        String where = "near " + x + ", " + z + (dim != null && !dim.endsWith("overworld") ? " in the " + LedgerBridge.dimShort(dim) : "");
         synchronized (this) {
             heart(-0.5);
             if (pt != null && pv != null && pt != pv) {
                 raise(pt, pv, kind.equals("theft") ? 6 : kind.equals("grief") ? 8 : 10);
                 switch (kind) {
                     case "theft" -> write("crime", "Thieves in the night", pick(
-                            "%s was seen leaving %s's stores %s. %s calls it theft; others call it tribute.",
-                            "Goods vanished from %2$s's chests %3$s, and the trail leads to %1$s. %4$s demands answers."),
-                            who(thief, pt), who(victim, pv), where, pv.display);
+                            "In the dark, %1$s slipped into the stores of %2$s %3$s and left heavier than they came. %4$s calls it theft. Others, quietly, call it tribute.",
+                            "Chests were opened %3$s that should have stayed shut. The goods belonged to %2$s; the hands that took them belonged to %1$s. %4$s has started asking questions, and it does not ask gently.",
+                            "By the time %2$s noticed, the chests were half empty and %1$s was long gone %3$s. In %5$s, the story is told with clenched fists."),
+                            who(thief, pt), who(victim, pv), where, cap(pv.display), pv.seat);
                     case "grief" -> write("crime", "Walls torn down", pick(
-                            "%s tore down what %s built %s. %s will remember.",
-                            "The work of %2$s lies in ruins %3$s. The hand behind it: %1$s."), who(thief, pt), who(victim, pv), where, pv.display);
-                    default -> write("crime", "A cruel deed", "%s killed a beloved companion of %s %s. Tempers in %s run hot.", who(thief, pt), who(victim, pv), where, pv.seat);
+                            "What %2$s built %3$s, %1$s tore down, stone by stone. When %2$s came home there was only rubble and silence. %4$s will remember.",
+                            "Someone wanted %2$s to know they were not safe %3$s. The walls came down, and the hands behind it were %1$s's. The news is spreading through %5$s like fire through dry grass.",
+                            "Days of work were undone in an hour %3$s. %1$s left the home of %2$s in ruins, and every stone that fell is now a reason for %4$s to hate."),
+                            who(thief, pt), who(victim, pv), where, cap(pv.display), pv.seat);
+                    default -> write("crime", "A cruel deed", pick(
+                            "%1$s killed a creature that %2$s loved %3$s. There are crimes the law forgets and crimes a people never does. This is the second kind.",
+                            "A faithful companion of %2$s lies dead %3$s, and %1$s is to blame. In %4$s, tempers run hot tonight."),
+                            who(thief, pt), who(victim, pv), where, pv.seat);
                 }
             } else {
-                String what = kind.equals("theft") ? "stole from" : kind.equals("grief") ? "wrecked the work of" : "killed a companion of";
-                write("crime", "Trouble at home", "%s %s %s %s.", who(thief, pt), what, who(victim, pv), where);
+                String what = kind.equals("theft") ? "stole from" : kind.equals("grief") ? "wrecked what was built by" : "killed a companion of";
+                write("crime", "Trouble at home", pick(
+                        "%1$s %2$s %3$s %4$s. Even among one's own, it seems, not everyone can be trusted.",
+                        "It was not an enemy this time: %1$s %2$s %3$s %4$s. The worst wounds are always the ones that come from close by."),
+                        who(thief, pt), what, who(victim, pv), where);
             }
         }
         save();
@@ -247,14 +282,19 @@ final class Lore {
         String k = key(a, b);
         double before = feuds.getOrDefault(k, 0.0), after = Math.min(100, before + by);
         feuds.put(k, after);
-        String pair = a.display + " and " + b.display;
+        String A = cap(a.display), B = b.display;
         if (before < TENSE_AT && after >= TENSE_AT) write("feud", "Tension rises", pick(
-                "Whispers grow between %s. Merchants raise their prices and guards double their watch.",
-                "Old grudges stir between %s. Nobody has drawn a sword yet."), pair);
+                "The roads between %1$s and %2$s grew quieter this week. Merchants found reasons to stay home, and guards found reasons to stand a little closer to the gates. Nobody has drawn a sword. Yet.",
+                "Old grudges are stirring. %1$s and %2$s tell the same story in their taverns, but in each telling the other side is to blame.",
+                "%1$s and %2$s still trade, still nod to each other on the road. But the smiles have grown thin, and everyone has started counting who owes what."), A, B);
         if (before < HOSTILE_AT && after >= HOSTILE_AT) write("feud", "Hostility", pick(
-                "Relations between %s have turned hostile. Envoys are sent home and border roads grow empty.",
-                "Banners are being sewn in secret, and %s stand on the edge of open war."), pair);
-        if (after >= WAR_AT && war == null && warCooldown.getOrDefault(k, 0L) < System.currentTimeMillis()) startWar(a, b, "The feud boiled over");
+                "Envoys were sent home. Trade stopped. Between %1$s and %2$s there is now a silence heavier than any shouting, and in secret, on both sides, banners are being sewn.",
+                "%1$s and %2$s no longer pretend. Insults are carved into the border stones, and children are told to come home before dark. The next spark will start a fire.",
+                "In the halls of %1$s, the name of %2$s is now spoken like a curse. Blades are being sharpened in the open. Everyone can feel the storm coming."), A, B);
+        if (after >= WAR_AT && war == null && warCooldown.getOrDefault(k, 0L) < System.currentTimeMillis()) startWar(a, b, pick(
+                "The feud could hold no longer",
+                "One insult too many, one body too many",
+                "No one remembers who struck first, and no one cares anymore"));
     }
 
     private void calm(People a, People b, double by) {
@@ -272,8 +312,10 @@ final class Lore {
         war.addProperty("scoreA", 0);
         war.addProperty("scoreB", 0);
         heart(-5);
-        write("war", "Border War!", "%s. %s and %s are at war for the next hour. Every kill between them counts. The Heart of Everwyn trembles.",
-                why, a.display.substring(0, 1).toUpperCase(Locale.ROOT) + a.display.substring(1), b.display);
+        write("war", "Border War!", pick(
+                "%1$s. Horns sounded across the borderlands, and %2$s marched against %3$s. For one hour the land belongs to whoever can hold it, and every life taken between them will be counted. The Heart of Everwyn trembles.",
+                "%1$s. The banners sewn in secret are flying now. %2$s and %3$s are at war, and for the next hour every blade between them is drawn for keeps. Somewhere beneath it all, the Heart of Everwyn shudders."),
+                why, cap(a.display), b.display);
     }
 
     private boolean warBetween(People x, People y) {
@@ -283,19 +325,24 @@ final class Lore {
 
     private String warScore() {
         People a = People.valueOf(war.get("a").getAsString()), b = People.valueOf(war.get("b").getAsString());
-        return a.plain() + " " + war.get("scoreA").getAsInt() + " to " + war.get("scoreB").getAsInt() + " " + b.plain();
+        return a.plain() + " " + war.get("scoreA").getAsInt() + ", " + b.plain() + " " + war.get("scoreB").getAsInt();
     }
 
     private void endWar() {
         People a = People.valueOf(war.get("a").getAsString()), b = People.valueOf(war.get("b").getAsString());
         int sa = war.get("scoreA").getAsInt(), sb = war.get("scoreB").getAsInt();
         String score = warScore();
-        if (sa == sb) write("war", "The war ends", "The Border War between %s and %s ends in a stalemate (%s). Both sides count their dead.", a.display, b.display, score);
+        if (sa == sb) write("war", "The war ends", pick(
+                "The Border War between %1$s and %2$s ended as it began: in blood, with nothing settled (%3$s). Both sides counted their dead and swore the next time would be different.",
+                "When the horns fell silent, neither %1$s nor %2$s could claim the field (%3$s). The dead were buried on both sides of the border, and the grudge was buried with them, but not very deep."),
+                cap(a.display), b.display, score);
         else {
             People w = sa > sb ? a : b, l = sa > sb ? b : a;
             write("war", "Victory for " + w.plain(), pick(
-                    "The Border War is over. %s stands victorious over %s (%s). Their name rings through %s.",
-                    "%s won the Border War against %s (%s). Feasts are held in %s tonight."), w.display, l.display, score, w.seat);
+                    "The Border War is over. %1$s stands victorious over %2$s (%3$s). In %4$s the bells rang until dawn; across the border, the dead were counted in silence.",
+                    "When the last horn faded, %1$s held the field and %2$s withdrew to lick its wounds (%3$s). Victory feasts were laid in %4$s, and somewhere, someone is already planning revenge.",
+                    "History is written by those still standing, and this time that was %1$s (%3$s). %5$s will tell a different story, but they will tell it quietly, for now."),
+                    cap(w.display), l.display, score, w.seat, cap(l.display));
         }
         String k = key(a, b);
         feuds.put(k, 40.0);
@@ -320,10 +367,16 @@ final class Lore {
         r.addProperty(f, r.get(f).getAsInt() + 1);
         r.addProperty("last", System.currentTimeMillis());
         int total = r.get("ka").getAsInt() + r.get("kb").getAsInt();
-        String score = r.get("a").getAsString() + " " + r.get("ka").getAsInt() + " to " + r.get("kb").getAsInt() + " " + r.get("b").getAsString();
-        if (total == 2) write("rival", "A rivalry is born", "%s and %s have now drawn blood twice. This is no longer an accident (%s).", killer, victim, score);
-        else if (total == 4) write("rival", "Blood feud", "The blood feud between %s and %s deepens (%s). Choose your side carefully.", killer, victim, score);
-        else if (total == 7) write("rival", "Nemesis", "%s and %s are sworn nemeses (%s). The bards have run out of rhymes.", killer, victim, score);
+        String score = r.get("a").getAsString() + " " + r.get("ka").getAsInt() + ", " + r.get("b").getAsString() + " " + r.get("kb").getAsInt();
+        if (total == 2) write("rival", "A rivalry is born", pick(
+                "%1$s and %2$s have drawn each other's blood twice now (%3$s). Once is chance. Twice is a story.",
+                "It has happened again between %1$s and %2$s (%3$s). The Chronicle has started a page just for the two of them."), killer, victim, score);
+        else if (total == 4) write("rival", "Blood feud", pick(
+                "The feud between %1$s and %2$s has a life of its own now (%3$s). Friends have started choosing sides, and strangers have started placing bets.",
+                "Four deaths lie between %1$s and %2$s (%3$s). Neither will say how it started. Neither will be the one to stop."), killer, victim, score);
+        else if (total == 7) write("rival", "Nemesis", pick(
+                "%1$s and %2$s are bound together by blood, seven deaths deep (%3$s). Whatever happens to one is now the other's business. The bards have a word for this: nemesis.",
+                "Seven times now (%3$s). %1$s and %2$s have become something the old songs warn about: two people who cannot live in the same world, and cannot stop meeting in it."), killer, victim, score);
     }
 
     /* ---------------- the Heart of Everwyn ---------------- */
@@ -340,21 +393,29 @@ final class Lore {
         if (nb == heartBand) return;
         boolean worse = nb > heartBand;
         heartBand = nb;
-        String[] down = {
-                "", // not used
-                "A few golden leaves fall from the Heart of Everwyn. The elders say it is nothing. They are lying.",
-                "The Heart of Everwyn's light dims. Crops grow slower near its roots, and the old courts call for an end to bloodshed.",
-                "Cracks spread through the bark of the Heart of Everwyn. Strange creatures are seen at night, and every people blames another.",
-                "The Heart of Everwyn is dying. Its branches go dark one by one. Only great deeds or a long peace can save it now.",
-                "The Heart of Everwyn has nearly gone out. The world holds its breath."};
-        String[] up = {
-                "The Heart of Everwyn blazes with light again. For now, the world is in balance.",
-                "New leaves bud on the Heart of Everwyn. The peoples feel hope for the first time in a long while.",
-                "The Heart of Everwyn's glow returns. Its roots warm the soil again.",
-                "The cracks in the Heart of Everwyn stop spreading. It is still weak, but it lives.",
-                "A faint pulse returns to the Heart of Everwyn."};
-        if (worse) write("heart", "Omen", down[Math.min(nb, down.length - 1)]);
-        else write("heart", "The Heart recovers", up[Math.min(nb, up.length - 1)]);
+        String[][] down = {
+                {""}, // not used
+                {"A few golden leaves drifted down from the Heart of Everwyn today, far too early in the season. The elders say it means nothing. The elders are lying.",
+                        "For a single breath, the light of the Heart of Everwyn flickered. Those who saw it did not speak of it, but they did not sleep well either."},
+                {"The light of the Heart of Everwyn is dimming. Crops grow slower near its roots, wells taste of iron, and in the old courts the elves have begun to sing the songs of mourning, very softly.",
+                        "The great tree at the center of the world is tired. Its glow, once bright enough to read by at midnight, has faded to the color of a dying ember. Every people blames another."},
+                {"Cracks have opened in the bark of the Heart of Everwyn, and something dark weeps from them. Strange creatures prowl the nights now, and every people points at another and says: this is your fault.",
+                        "The Heart of Everwyn groans in the wind like an old ship. Its lower branches have gone black. Children are kept indoors after dark, and no one will say why."},
+                {"The Heart of Everwyn is dying. Its branches go dark one by one, like windows in a city at night. Only great deeds, or a long and honest peace, can save it now.",
+                        "The roots of the Heart of Everwyn have begun to wither. The land itself feels thinner, as though the world were a page being slowly erased. If nothing changes, there will be nothing left to fight over."},
+                {"The Heart of Everwyn has nearly gone out. A single faint light still pulses at its core, slower and slower. The whole world is holding its breath."}};
+        String[][] up = {
+                {"The Heart of Everwyn blazes with light again, gold from root to crown. Birds have returned to its branches. For now, the world is in balance, and for now is all anyone is promised.",
+                        "Light pours from the Heart of Everwyn like sunrise. Even the oldest elves cannot remember it shining so bright. Whatever the peoples did, it was enough."},
+                {"New leaves are budding on the Heart of Everwyn, small and green and stubborn. For the first time in a long while, the peoples of Everwyn dare to hope.",
+                        "The Heart of Everwyn stirs, and its glow climbs higher. In the border villages someone laughed in the street, and nobody told them to be quiet."},
+                {"The warm glow of the Heart of Everwyn has returned. Its roots warm the soil again, and the harvest will not fail this year.",
+                        "The cracks in the bark of the Heart of Everwyn are closing, slowly, like a wound beginning to heal."},
+                {"The cracks in the Heart of Everwyn have stopped spreading. It is still weak, still grey at the edges, but it lives, and the darkness has stopped gaining ground.",
+                        "The Heart of Everwyn is no longer getting worse. It is not much, but after so many bad days, it feels like a victory."},
+                {"A faint pulse has returned to the Heart of Everwyn, like a heartbeat under cold skin. It is not saved. But it is not lost."}};
+        if (worse) write("heart", "Omen", pick(down[Math.min(nb, down.length - 1)]));
+        else write("heart", "The Heart recovers", pick(up[Math.min(nb, up.length - 1)]));
     }
 
     /* ---------------- timers ---------------- */
@@ -378,10 +439,24 @@ final class Lore {
         return options[rnd.nextInt(options.length)];
     }
 
+    /** Where and when, told like a story: "in the dark forest under the moon, near 120, -40". The player is there, so the chunk is loaded. */
     private static String place(ServerPlayerEntity p) {
         String dim = p.getWorld().getRegistryKey().getValue().toString();
-        String w = dim.endsWith("overworld") ? "" : " in the " + LedgerBridge.dimShort(dim);
-        return "near " + (int) p.getX() + ", " + (int) p.getZ() + w;
+        String coords = (int) p.getX() + ", " + (int) p.getZ();
+        String biome = "";
+        try {
+            biome = p.getWorld().getBiome(p.getBlockPos()).getKey().map(k -> k.getValue().getPath()).orElse("").replace('_', ' ');
+        } catch (Exception ignored) {
+            // unknown biome
+        }
+        if (dim.endsWith("the_nether")) return (biome.isEmpty() ? "in the burning depths of the Nether" : "among the " + biome + " of the Nether") + ", near " + coords;
+        if (dim.endsWith("the_end")) return "at the edge of the world, in the End, near " + coords;
+        if (!dim.endsWith("overworld")) return "in the " + LedgerBridge.dimShort(dim) + ", near " + coords;
+        long time = p.getWorld().getTimeOfDay() % 24000L;
+        String when = time >= 22500 || time < 500 ? " at dawn" : time >= 11500 && time < 13500 ? " at dusk" : time >= 13500 ? " under the moon" : "";
+        String where = biome.isEmpty() ? "in the wilds" : (biome.matches(".*(ocean|river|beach|shore).*") ? "by the " : "in the ") + biome;
+        if (p.getY() < 30 && !biome.contains("cave")) where = "deep beneath the " + (biome.isEmpty() ? "earth" : biome);
+        return where + (p.getY() < 30 ? "" : when) + ", near " + coords;
     }
 
     /** Adds an entry to the Chronicle and announces it. Thread-safe. */
@@ -460,7 +535,7 @@ final class Lore {
 
     synchronized String calmAll() {
         feuds.replaceAll((k, v) -> 0.0);
-        write("feud", "A great peace", "Envoys of every people meet beneath the Heart of Everwyn. Old grudges are set aside, for now.");
+        write("feud", "A great peace", "Beneath the boughs of the Heart of Everwyn, the envoys of all four peoples met in silence and laid their weapons on its roots. No one forgave anything. No one forgot anything. But for now, by common oath, the swords stay sheathed.");
         save();
         return "All feuds calmed";
     }
@@ -574,7 +649,7 @@ final class Lore {
         for (People p : ps) counts.addProperty(p.name(), peopleOf.values().stream().filter(v -> v.equals(p.name())).count());
         o.add("members", counts);
         JsonArray ch = new JsonArray();
-        chronicle.stream().limit(100).forEach(ch::add);
+        chronicle.stream().limit(400).forEach(ch::add);
         o.add("chronicle", ch);
         return o;
     }

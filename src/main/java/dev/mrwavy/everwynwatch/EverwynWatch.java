@@ -110,6 +110,12 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             Discord.send("join", ":red_circle: **" + Discord.clean(name) + "** left (" + online + " online)", null, null);
         });
 
+        // Limited staff can't hurt or kill players
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayerEntity victim && source.getAttacker() instanceof ServerPlayerEntity attacker) return StaffLimits.mayHurt(attacker, victim);
+            return true;
+        });
+
         // Deaths
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             // The lore keeper hears about player kills and great beasts slain; the story counts kills for callings
@@ -197,6 +203,8 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             s.lore.start();
             s.suspicious.lore = s.lore;
             s.story = new Story(server, s.lore, s.events, configDir.resolve("everwyn-watch-story.json"));
+            s.advancements = new AdvancementWatch(server, s.events, configDir.resolve("everwyn-watch-advancements.json"));
+            AdvancementWatch.instance = s.advancements;
             s.boards = new Leaderboards(server, cacheDir.resolve("stats-history.json"));
             s.snapshotter = new Snapshotter(server, config, s.markers, s.challenges);
             s.scheduler = new Scheduler(s, configDir.resolve("everwyn-watch-schedule.json"));
@@ -236,6 +244,8 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             if (s.challenges != null) s.challenges.shutdown();
             if (s.suspicious != null) s.suspicious.stop();
             if (s.story != null) s.story.stop();
+            AdvancementWatch.instance = null;
+            if (s.advancements != null) s.advancements.stop();
             s.story = null;
             if (s.lore != null) s.lore.stop();
             LedgerFix.bridge = null;
@@ -268,6 +278,8 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             safe("restart", s.restart::tick);
             safe("voice", () -> VoiceBridge.tick(server));
             if (s.story != null) safe("story", s.story::tick);
+            if (s.limits != null) safe("staff creative time", s.limits::tick);
+            if (s.advancements != null) safe("advancement watch", s.advancements::tick);
             if (++tickCounter >= Math.max(5, config.snapshotIntervalTicks)) {
                 tickCounter = 0;
                 safe("snapshot", s.snapshotter::refresh);

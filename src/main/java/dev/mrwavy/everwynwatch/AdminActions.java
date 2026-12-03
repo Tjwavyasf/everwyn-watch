@@ -42,8 +42,9 @@ final class AdminActions {
             case "staff_limit_settings" -> {
                 if (req.has("creative")) s.cfg.staffCreativePerDay = Math.max(0, Math.min(50, req.get("creative").getAsInt()));
                 if (req.has("teleport")) s.cfg.staffTeleportPerDay = Math.max(0, Math.min(50, req.get("teleport").getAsInt()));
+                if (req.has("minutes")) s.cfg.staffCreativeMinutes = Math.max(1, Math.min(600, req.get("minutes").getAsInt()));
                 s.cfg.save();
-                yield "Staff can now use creative " + s.cfg.staffCreativePerDay + " and teleport " + s.cfg.staffTeleportPerDay + " times a day";
+                yield "Staff can now use creative " + s.cfg.staffCreativePerDay + " times a day (" + s.cfg.staffCreativeMinutes + " minutes each) and teleport " + s.cfg.staffTeleportPerDay + " times a day";
             }
             case "lore_post" -> s.lore.post(str(req, "title"), str(req, "text"), req.has("broadcast") && req.get("broadcast").getAsBoolean());
             case "lore_war" -> s.lore.declareWar(str(req, "a"), str(req, "b"));
@@ -79,6 +80,7 @@ final class AdminActions {
                 yield "Alert settings saved";
             }
             case "account_role" -> s.accounts.setRole(str(req, "name"), str(req, "role"));
+            case "account_reset_device" -> s.accounts.resetDevice(str(req, "name"));
             case "clear_items" -> {
                 Integer cx = req.has("cx") ? (int) num(req, "cx") : null, cz = req.has("cz") ? (int) num(req, "cz") : null;
                 int n = PerfMonitor.clearItems(server, req.has("dim") ? str(req, "dim") : null, cx, cz);

@@ -86,6 +86,14 @@ final class Achievements {
             if (when > 0) o.addProperty("time", when);
             if (!isDone && pct > 0 && pct < 1) o.addProperty("pct", Math.round(pct * 100));
             if (secret) o.addProperty("secret", true);
+            AdvancementWatch w = AdvancementWatch.instance;
+            if (isDone && w != null) {
+                JsonObject how = w.how(shownName, adv.getId().toString());
+                if (how != null) {
+                    o.addProperty("how", how.get("how").getAsString());
+                    o.addProperty("howText", AdvancementWatch.describe(how));
+                } else o.addProperty("how", "before");
+            }
             tab.getAsJsonArray("items").add(o);
             tab.addProperty("total", tab.get("total").getAsInt() + 1);
             if (isDone) tab.addProperty("done", tab.get("done").getAsInt() + 1);
@@ -97,6 +105,7 @@ final class Achievements {
         out.addProperty("online", online != null);
         out.addProperty("total", total);
         out.addProperty("done", done);
+        if (AdvancementWatch.instance != null) out.addProperty("trackedSince", AdvancementWatch.instance.since());
         JsonArray arr = new JsonArray();
         tabs.values().forEach(arr::add);
         out.add("tabs", arr);

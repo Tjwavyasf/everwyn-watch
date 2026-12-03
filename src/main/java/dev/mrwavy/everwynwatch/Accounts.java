@@ -33,7 +33,7 @@ final class Accounts {
      * (except managing logins: owner only).
      */
     static final Set<String> HELPER_ACTIONS = Set.of("kick", "unwhitelist", "gamemode", "tp_to_player", "tp_coords", "to_spawn");
-    static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "account_role", "admin_name", "pack_undo");
+    static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "account_role", "account_reset_device", "admin_name", "pack_undo", "kill", "smite");
 
     private final WatchConfig cfg;
     private final Path auditFile;
@@ -56,6 +56,50 @@ final class Accounts {
             }
         }
         return null;
+    }
+
+    /**
+     * One person per login. Each login (not the owner's) locks to the first device that uses it; any other device is
+     * refused until the owner resets it. Returns null if fine, else the message for the app.
+     */
+    synchronized String checkDevice(Account a, String device, String ip) {
+        if (a.role() == Role.OWNER) return null;
+        if (device == null || !device.matches("[A-Za-z0-9-]{16,64}")) return "Please reload the app (it needs updating).";
+        for (WatchConfig.AccountEntry e : cfg.accounts) {
+            if (!e.name.equalsIgnoreCase(a.name())) continue;
+            if (e.device == null || e.device.isEmpty()) {
+                e.device = device;
+                e.deviceSince = System.currentTimeMillis();
+                cfg.save();
+                record(a, "device", "login locked to its first device (" + ip + ")");
+                return null;
+            }
+            if (e.device.equals(device)) return null;
+            long now = System.currentTimeMillis();
+            e.blockedTries++;
+            boolean tell = now - e.lastBlocked > 10 * 60_000L;
+            e.lastBlocked = now;
+            e.lastBlockedIp = ip;
+            if (tell) {
+                cfg.save();
+                record(a, "device", "someone tried this login on another device (" + ip + "). Refused.");
+                Notifier.send("suspicious", "Login shared? " + a.name(), "Someone tried the login \"" + a.name() + "\" on a second device (" + ip + "). It was refused.", "lock");
+            }
+            return "This login is already used on another device. One person per login. Ask the owner if you got a new phone.";
+        }
+        return null;
+    }
+
+    synchronized String resetDevice(String name) {
+        for (WatchConfig.AccountEntry e : cfg.accounts) {
+            if (!e.name.equalsIgnoreCase(name)) continue;
+            e.device = null;
+            e.deviceSince = 0;
+            e.blockedTries = 0;
+            cfg.save();
+            return e.name + " can now be used on a new device (the next one that logs in)";
+        }
+        throw new IllegalArgumentException("No login called " + name);
     }
 
     static boolean allowed(Role role, String action) {
@@ -127,6 +171,12 @@ final class Accounts {
             o.addProperty("name", a.name);
             o.addProperty("role", a.role);
             o.addProperty("created", a.created);
+            o.addProperty("locked", a.device != null && !a.device.isEmpty());
+            if (a.deviceSince > 0) o.addProperty("deviceSince", a.deviceSince);
+            if (a.blockedTries > 0) {
+                o.addProperty("blockedTries", a.blockedTries);
+                o.addProperty("lastBlocked", a.lastBlocked);
+            }
             arr.add(o);
         }
         return arr;
@@ -154,7 +204,7 @@ final class Accounts {
         return arr;
     }
 
-    private static Role role(String s) {
+    static Role role(String s) {
         if (s == null) return Role.VIEWER;
         return switch (s.toLowerCase(Locale.ROOT)) {
             case "admin" -> Role.ADMIN;

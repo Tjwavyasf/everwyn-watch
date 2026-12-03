@@ -209,16 +209,15 @@ final class Story {
         Predicate<ServerPlayerEntity> who = p -> targets(tgt, p);
         long t = delay;
         title(who, t, Text.literal(str(c, "title")).formatted(Formatting.GOLD), Text.literal("A calling for " + targetName(tgt)).formatted(Formatting.YELLOW));
-        say(who, t, Text.literal("✦ A calling: " + str(c, "title") + " ✦").formatted(Formatting.GOLD, Formatting.BOLD));
-        for (String line : str(c, "story").split("\\n")) {
-            if (line.isBlank()) continue;
-            t += 2500;
-            say(who, t, Text.literal(line.trim()).formatted(Formatting.YELLOW, Formatting.ITALIC));
-        }
-        t += 2500;
+        say(who, t, Text.literal(RULE).formatted(Formatting.GOLD));
+        say(who, t, Text.literal("A CALLING  ").formatted(Formatting.YELLOW).append(Text.literal(str(c, "title")).formatted(Formatting.GOLD, Formatting.BOLD))
+                .append(Text.literal("  · for " + targetName(tgt)).formatted(Formatting.GRAY)));
+        t = narrate(who, t + 1500, str(c, "story"), Formatting.WHITE);
+        t += 2000;
         say(who, t, Text.literal("➤ " + goalText(c) + " · " + left(c.get("deadline").getAsLong() - now) + " to do it").formatted(Formatting.WHITE)
                 .append(Text.literal(rewardText(c).isEmpty() ? "" : " · Reward: " + rewardText(c)).formatted(Formatting.GREEN))
                 .append(Text.literal("  (type /calling to check)").formatted(Formatting.GRAY)));
+        say(who, t, Text.literal(RULE).formatted(Formatting.GOLD));
         events.add("event", null, "Calling sent to " + targetName(target) + ": " + str(c, "title") + " (" + goalText(c) + ")");
         return c;
     }
@@ -340,14 +339,36 @@ final class Story {
 
     /* ======================= outcomes ======================= */
 
-    private static final String[] WIN_LINES = {
-            "It is done. The Chronicle will remember who answered.",
-            "The story moves the way it was meant to.",
-            "Well done. Somewhere, the Heart of Everwyn beats a little stronger."};
-    private static final String[] LOSE_LINES = {
-            "So... you chose your own path.",
-            "That wasn't supposed to happen this way.",
-            "The story bends, and goes on without you."};
+    private static final String RULE = "━━━━━━━━━━━━  ✦  ━━━━━━━━━━━━";
+    /** Default lines when the owner didn't write any; one set is picked, each line shown on its own. */
+    private static final String[][] WIN_LINES = {
+            {"It is done.", "Somewhere far away, the Heart of Everwyn beat once, a little stronger, as if it had noticed."},
+            {"The task is finished, and the story bends the way it was meant to.", "Tonight the Chronicle writes your name in gold ink."},
+            {"You answered when you were called.", "Not everyone does. Not everyone ever will. Remember that, when the next call comes."},
+            {"The deed is done, and the world is a little different for it.", "Somewhere a door that was closing has stopped, and swung slowly open again."}};
+    private static final String[][] LOSE_LINES = {
+            {"So... you chose your own path.", "The story will remember that, too."},
+            {"That wasn't supposed to happen this way.", "Somewhere a thread of fate frays and snaps, and the tale goes on without it."},
+            {"The moment has passed.", "What might have been will never be known now. What comes instead is already on its way."},
+            {"No one came.", "The silence where an answer should have been is louder than any war horn."}};
+
+    /** Tells a block of story text line by line, a few seconds apart, like a narrator. Returns when it finishes. */
+    private long narrate(Predicate<ServerPlayerEntity> who, long t, String text, Formatting color) {
+        boolean first = true;
+        for (String line : text.split("\\n")) {
+            if (line.isBlank()) continue;
+            if (!first) t += Math.max(2200, Math.min(5000, line.trim().length() * 45L)); // longer lines get more reading time
+            first = false;
+            say(who, t, Text.literal("  " + line.trim()).formatted(color, Formatting.ITALIC));
+        }
+        return t;
+    }
+
+    private static String names(List<String> n) {
+        if (n.isEmpty()) return "";
+        if (n.size() == 1) return n.get(0);
+        return String.join(", ", n.subList(0, n.size() - 1)) + " and " + n.get(n.size() - 1);
+    }
 
     private void succeed(JsonObject c, List<String> rewardees) {
         if (!str(c, "state").equals("active")) return;
@@ -359,18 +380,21 @@ final class Story {
         String tgt = str(c, "target");
         Predicate<ServerPlayerEntity> who = p -> targets(tgt, p) || rewardees.stream().anyMatch(n -> n.equalsIgnoreCase(p.getGameProfile().getName()));
         long t = 0;
-        say(who, t, Text.literal("✦ Calling complete: " + str(c, "title") + " ✦").formatted(Formatting.GREEN, Formatting.BOLD));
-        for (String line : linesOf(c, "winLines", WIN_LINES)) say(who, t += 2500, Text.literal(line).formatted(Formatting.YELLOW, Formatting.ITALIC));
+        say(who, t, Text.literal(RULE).formatted(Formatting.GREEN));
+        say(who, t, Text.literal("THE CALLING IS ANSWERED  ").formatted(Formatting.GREEN).append(Text.literal(str(c, "title")).formatted(Formatting.GOLD, Formatting.BOLD)));
+        t = narrate(who, t + 2000, String.join("\n", linesOf(c, "winLines", WIN_LINES)), Formatting.YELLOW);
         String reward = rewardText(c);
         if (!reward.isEmpty()) {
             for (String n : rewardees) reward(n, c);
             say(p -> rewardees.stream().anyMatch(n -> n.equalsIgnoreCase(p.getGameProfile().getName())), t + 1500,
-                    Text.literal("Reward: " + reward).formatted(Formatting.GREEN));
+                    Text.literal("  Reward: " + reward).formatted(Formatting.GREEN));
         }
+        say(who, t + 1600, Text.literal(RULE).formatted(Formatting.GREEN));
         effects(c, true);
-        String names = String.join(", ", rewardees);
-        lore.chronicle("calling", "The calling answered", targetName(tgt).substring(0, 1).toUpperCase(Locale.ROOT) + targetName(tgt).substring(1)
-                + " answered \"" + str(c, "title") + "\"" + (names.isEmpty() ? "" : " (" + names + ")") + ". " + firstLine(c, "winLines"));
+        String byNames = names(rewardees);
+        lore.chronicle("calling", "\"" + str(c, "title") + "\" answered", pick(
+                "A calling came to " + targetName(tgt) + ": \"" + str(c, "title") + "\". " + (byNames.isEmpty() ? "It was answered" : "It was answered by " + byNames) + ". " + firstLine(c, "winLines"),
+                "When the call went out to " + targetName(tgt) + ", " + (byNames.isEmpty() ? "someone" : byNames) + " rose to meet it, and \"" + str(c, "title") + "\" was done. " + firstLine(c, "winLines")));
         followUp(c, "thenWin", tgt, t);
     }
 
@@ -382,12 +406,15 @@ final class Story {
         String tgt = str(c, "target");
         Predicate<ServerPlayerEntity> who = p -> targets(tgt, p);
         long t = 0;
-        say(who, t, Text.literal("✦ " + (why != null ? "The calling is broken: " : "The calling has passed: ") + str(c, "title") + " ✦").formatted(Formatting.RED, Formatting.BOLD));
-        if (why != null) say(who, t += 1500, Text.literal(why + ".").formatted(Formatting.GRAY));
-        for (String line : linesOf(c, "loseLines", LOSE_LINES)) say(who, t += 2500, Text.literal(line).formatted(Formatting.YELLOW, Formatting.ITALIC));
+        say(who, t, Text.literal(RULE).formatted(Formatting.RED));
+        say(who, t, Text.literal(why != null ? "THE CALLING IS BROKEN  " : "THE CALLING HAS PASSED  ").formatted(Formatting.RED).append(Text.literal(str(c, "title")).formatted(Formatting.GOLD, Formatting.BOLD)));
+        if (why != null) say(who, t += 1500, Text.literal("  " + why + ".").formatted(Formatting.GRAY));
+        t = narrate(who, t + 2000, String.join("\n", linesOf(c, "loseLines", LOSE_LINES)), Formatting.YELLOW);
+        say(who, t + 1600, Text.literal(RULE).formatted(Formatting.RED));
         effects(c, false);
-        lore.chronicle("calling", "A calling unanswered", "\"" + str(c, "title") + "\" was not done by " + targetName(tgt)
-                + (why != null ? " (" + why + ")" : "") + ". " + firstLine(c, "loseLines"));
+        lore.chronicle("calling", "\"" + str(c, "title") + "\" unanswered", pick(
+                "A calling came to " + targetName(tgt) + ": \"" + str(c, "title") + "\". " + (why != null ? "It was broken when " + why + ". " : "No one answered in time. ") + firstLine(c, "loseLines"),
+                "\"" + str(c, "title") + "\" went unanswered by " + targetName(tgt) + (why != null ? " (" + why + ")" : "") + ", and the story turned down a darker road. " + firstLine(c, "loseLines")));
         followUp(c, "thenLose", tgt, t);
     }
 
@@ -487,56 +514,77 @@ final class Story {
             if (pp != null && !present.contains(pp)) present.add(pp);
         }
         List<JsonObject> options = new ArrayList<>();
+        double heart = lore.heartNow();
         // the night grows: everyone
-        options.add(gen("Shadows around the Heart", "everyone", "kill", "hostile", 25 + on.size() * 5, 2,
-                "Night creatures are gathering around the Heart of Everwyn.\nIts light draws them like moths.\nDrive them back, all of you, before the Heart dims.",
+        options.add(gen(heart < 40 ? "The dark that feeds on a dying Heart" : "Shadows around the Heart", "everyone", "kill", "hostile", 25 + on.size() * 5, 2,
+                (heart < 40
+                        ? "The Heart of Everwyn is weak, and the things of the dark can smell it.\nThey come up from the caves and out of the deep woods, more of them every night.\nIf no one stands against them, the last light at the center of the world will go out.\nAll of you. Every people. Drive them back."
+                        : "Night has fallen over Everwyn, and something is wrong with it.\nThe creatures of the dark are gathering around the Heart, drawn to its light like moths to a candle.\nIt does not matter tonight whose banner you march under.\nDrive them back, together, before the light begins to fade."),
                 "minecraft:golden_carrot", 8, 3, 3, -3, null, null, 0, 0,
-                "The creatures scatter into the dark.\nThe Heart's glow steadies. You held the line together.",
-                "Too many creatures, too few blades.\nThe Heart dims, and the old courts whisper that no one came."));
+                "The last of the creatures fled screaming into the dark.\nFor one night, Valedorn and Aeloria, the Bridgeborn and the Underkin, fought on the same side.\nThe Heart of Everwyn glows a little brighter. It remembers who came.",
+                "The creatures were too many, and the defenders too few.\nBy dawn, the grass around the Heart of Everwyn was trampled and black.\nIn the old courts the elves asked a bitter question: where was everyone?"));
         for (Lore.People pp : present) {
             String[] tribute = switch (pp) {
-                case VALEDORN -> new String[]{"Tribute for the Iron Crown", "minecraft:iron_ingot", "24",
-                        "The Iron Crown's forges have gone cold.\nThe king asks every loyal subject for iron.\nBring it, and the Crown will remember your name."};
-                case AELORIA -> new String[]{"Saplings for the poisoned groves", "minecraft:oak_sapling", "16",
-                        "The groves near the old courts are dying from the poison of human mines.\nThe High Elves ask for saplings to plant them again."};
+                case VALEDORN -> new String[]{"Iron for the Crown", "minecraft:iron_ingot", "24",
+                        "A rider in the colors of the Iron Crown came through the gates at dawn, with a sealed letter and a tired horse.\nThe forges of the capital have gone cold, it said, and the noble houses are using it as an excuse to quarrel.\nThe King asks every loyal subject of Valedorn for iron.\nBring it, and the Crown will remember your name. Refuse, and the Crown will remember that too.",
+                        "The forges of the capital roar back to life, and the noble houses fall silent.\nYour iron will become swords, and plows, and a new gate for the city.\nThe Iron Crown is pleased. That is a rare and useful thing.",
+                        "The forges stayed cold.\nIn the capital, the noble houses whisper that the King's own people would not answer him.\nSomewhere in Valedorn, a rival house is smiling."};
+                case AELORIA -> new String[]{"Seeds for the poisoned groves", "minecraft:oak_sapling", "16",
+                        "In the oldest grove of Aeloria, where the trees were already ancient when the first human king was born, the leaves are turning grey.\nThe poison of the human mines has reached the roots.\nThe High Elves ask for saplings, young and strong, to plant where the old ones are dying.\nIt will take a hundred years for them to grow. Elves are patient. The poison is not.",
+                        "The saplings were planted at moonrise, one for each tree that was lost.\nThe Moon Elves sang over them until dawn, a song older than Valedorn.\nIn a hundred years there will be a forest here again, and it will remember your hands.",
+                        "The grey crept further through the grove, and no one came with seeds.\nThe elves did not complain. They simply sat beneath the dying trees, and remembered them, one by one."};
                 case BRIDGEBORN -> new String[]{"Bread for the border villages", "minecraft:bread", "32",
-                        "Winter is coming to the border villages.\nNeither crown will feed the Bridgeborn.\nThey must feed each other."};
+                        "Winter is coming early to the border villages, and the storehouses are half empty.\nThe Iron Crown says the Bridgeborn are not its problem. The old courts say the same, more politely.\nNo one is coming to help. No one ever has.\nThe Bridgeborn will have to feed each other, as they always have.",
+                        "The storehouses are full, and the smell of fresh bread drifts down every lane.\nNo crown sent it. No court blessed it. The Bridgeborn did it themselves.\nThis winter, no child of the border will go hungry.",
+                        "The first snow fell on empty storehouses.\nThe Bridgeborn will survive the winter. They always do.\nBut they will remember that, this time, not even their own came through."};
                 case UNDERKIN -> new String[]{"Coal for the halls under the hills", "minecraft:coal", "48",
-                        "The great forges under the hills are hungry.\nThe Underkin owe nothing to either crown, and they need nothing from them.\nOnly coal."};
+                        "Deep beneath the hills, the great forges of the Underkin are burning low.\nThe Underkin owe nothing to either crown, and they will not beg them for anything.\nBut a forge needs feeding, and so does pride.\nBring coal. Lots of it. Ask no questions about what it will be used for.",
+                        "The forges under the hills burn white-hot once more, and the tunnels ring with the sound of hammers.\nWhat the Underkin are making down there, no one on the surface knows.\nBut they are making a great deal of it.",
+                        "The forges under the hills burned down to embers, and then to ash.\nThe Underkin went quiet, the way they do when they are deciding who to blame.\nOn the surface, nobody noticed. That may turn out to be a mistake."};
             };
-            options.add(gen(tribute[0], "people:" + pp.name(), "item", tribute[1], Integer.parseInt(tribute[2]), 2, tribute[3],
-                    "minecraft:emerald", 6, 4, 2, -2, null, null, 0, 0, null, null).deepCopy());
-            options.get(options.size() - 1).addProperty("take", true);
+            JsonObject trib = gen(tribute[0], "people:" + pp.name(), "item", tribute[1], Integer.parseInt(tribute[2]), 2, tribute[3],
+                    "minecraft:emerald", 6, 4, 2, -2, null, null, 0, 0, tribute[4], tribute[5]);
+            trib.addProperty("take", true);
+            options.add(trib);
             for (Lore.People other : Lore.People.values()) {
                 if (other == pp) continue;
                 double f = lore.feud(pp, other);
+                String O = Character.toUpperCase(other.display.charAt(0)) + other.display.substring(1);
                 if (f >= 30 && !lore.atWar()) options.add(gen("A fragile truce with " + other.plain(), "people:" + pp.name(), "peace", other.name(), 1, 2,
-                        "Envoys of " + other.display + " have come with open hands.\nFor two hours, no one of " + pp.display + " may shed their blood.\nCan your people keep a promise?",
+                        "Under a white banner, envoys of " + other.display + " have come to " + pp.seat + ".\nThey bring no gifts and no apologies, only an offer: two hours of peace, to see if peace is still possible.\nFor that time, no one of " + pp.display + " may shed the blood of " + other.display + ".\nThe whole world is watching to see if your people can keep a promise.",
                         "minecraft:experience_bottle", 8, 0, 3, -2, pp.name(), other.name(), -15, 15,
-                        "The truce held.\nFor once, " + pp.display + " and " + other.display + " remember they share one world.",
-                        "So you chose your own path.\n" + other.display.substring(0, 1).toUpperCase(Locale.ROOT) + other.display.substring(1) + " will remember this betrayal."));
+                        "The two hours passed, and no blood was spilled.\nAt the end, the envoys of " + other.display + " bowed, very slightly, and went home.\nIt is not friendship. But it is a beginning.",
+                        "So you chose your own path.\nThe white banner was trampled into the mud, and the envoys rode home in silence.\n" + O + " will remember this betrayal for a very long time."));
                 if (f >= 60 && !lore.atWar()) options.add(gen("Strike at " + other.plain(), "people:" + pp.name(), "pvp", other.name(), 1, 1.5,
-                        "The elders of " + pp.display + " have run out of patience.\nOne blow against " + other.display + " will show them we are not afraid.",
+                        "The elders of " + pp.display + " met tonight behind closed doors, and when they came out their faces were hard.\n" + O + " have pushed too far, too many times.\nOne blow is all they ask. One life, to show the world that " + pp.display + " will not kneel.",
                         "minecraft:iron_ingot", 10, 3, -1, 0, pp.name(), other.name(), 10, -8,
-                        "Blood was spilled. The feud burns hotter, and the bards are already singing.",
-                        "Your people hesitated.\nPerhaps peace was meant to be, or perhaps the elders will not forgive you."));
+                        "The blow was struck, and the message was delivered in blood.\nIn " + pp.seat + " they drink to it. In the lands of " + other.display + " they are already planning the answer.\nThe Heart of Everwyn dims, just a little.",
+                        "No one struck. Perhaps it was mercy. Perhaps it was fear.\nThe elders of " + pp.display + " are furious.\nBut somewhere beneath the world, the Heart of Everwyn beats a little easier."));
             }
         }
         ServerPlayerEntity lucky = on.get(rnd.nextInt(on.size()));
+        String ln = lucky.getGameProfile().getName();
         BlockPos spawn = server.getOverworld().getSpawnPos();
-        JsonObject vision = gen("A vision at the old stones", "player:" + lucky.getGameProfile().getName(), "visit", "", 1, 1,
-                "You dreamed of the place where the world began.\nThe Heart of Everwyn is calling you there, alone.",
+        JsonObject vision = gen("A vision at the old stones", "player:" + ln, "visit", "", 1, 1,
+                "Last night you dreamed of the place where the world began.\nThere was a voice in the dream, low and green and very old, and it spoke your name.\nIt was the Heart of Everwyn. You are sure of it.\nIt wants you to go back to the beginning, alone. It did not say why.",
                 "minecraft:ender_pearl", 4, 5, 2, 0, null, null, 0, 0,
-                "You arrive, and for a moment you hear the Heart beating beneath the stones.\nIt knows your name now.",
-                "The vision fades. Whatever waited at the old stones has gone quiet.");
+                "You arrive, and for a moment the world goes still.\nBeneath your feet, far down, something vast and ancient is beating, slow as the seasons.\nThe Heart of Everwyn knows your name now. That may be a blessing. It may not.",
+                "The dream fades with the morning, the way dreams do.\nWhatever was waiting at the old stones has gone quiet.\nYou will wonder, for a long time, what it wanted to tell you.");
         vision.addProperty("x", spawn.getX());
         vision.addProperty("z", spawn.getZ());
         vision.addProperty("dim", "minecraft:overworld");
         vision.addProperty("radius", 12);
         options.add(vision);
-        options.add(gen("Bones for the oracle", "player:" + lucky.getGameProfile().getName(), "kill", "minecraft:skeleton", 6, 1.5,
-                "An oracle in the border villages needs bones to read the future.\nShe asked for you by name.",
-                "minecraft:lapis_lazuli", 16, 3, 1, 0, null, null, 0, 0, null, null));
+        options.add(gen("Bones for the oracle", "player:" + ln, "kill", "minecraft:skeleton", 6, 1.5,
+                "There is an old woman in the border villages who reads the future in bones.\nShe sent a child to find you with a message: she has seen something, and she needs more bones to be sure.\nShe asked for you by name. She would not say what she saw.",
+                "minecraft:lapis_lazuli", 16, 3, 1, 0, null, null, 0, 0,
+                "The oracle cast the bones across her table, and was silent for a long time.\nThen she looked up at you and said only: soon. It is coming soon.\nShe would not say anything more, but she pressed something blue into your hand, for luck.",
+                "The oracle waited until the candle burned down, and then she waited in the dark.\nWhatever she saw in the bones, she will carry it alone now."));
+        options.add(gen("The wanderer's debt", "player:" + ln, "mine", "minecraft:coal_ore", 12, 1.5,
+                "A wanderer stopped you on the road, hooded and leaning on a staff.\nYou once did me a kindness, they said, though you will not remember it.\nI need coal, dug fresh from the stone, for a fire that must not go out. Will you help an old friend?",
+                "minecraft:golden_apple", 1, 2, 1, 0, null, null, 0, 0,
+                "The wanderer took the coal without a word, and when you looked up again they were gone.\nIn your pack you found a golden apple you do not remember putting there.\nSome debts, it seems, run in both directions.",
+                "When you went back to the road, the wanderer was gone.\nOnly footprints remained, and they led nowhere at all."));
         return options.get(rnd.nextInt(options.size()));
     }
 
@@ -595,9 +643,10 @@ final class Story {
         // tell everyone the story so far
         Predicate<ServerPlayerEntity> all = p -> true;
         title(all, 0, Text.literal(title).formatted(Formatting.GOLD), Text.literal("A new chapter begins").formatted(Formatting.YELLOW));
-        say(all, 0, Text.literal("✦ A new chapter begins: " + title + " ✦").formatted(Formatting.GOLD, Formatting.BOLD));
-        long t = 0;
-        for (String line : intro.split("\\n")) if (!line.isBlank()) say(all, t += 3000, Text.literal(line.trim()).formatted(Formatting.YELLOW, Formatting.ITALIC));
+        say(all, 0, Text.literal(RULE).formatted(Formatting.GOLD));
+        say(all, 0, Text.literal("A NEW CHAPTER BEGINS  ").formatted(Formatting.YELLOW).append(Text.literal(title).formatted(Formatting.GOLD, Formatting.BOLD)));
+        long t = narrate(all, 3000, intro, Formatting.YELLOW);
+        say(all, t + 2500, Text.literal(RULE).formatted(Formatting.GOLD));
         lore.chronicleQuiet("chapter", "A new chapter: " + title, intro.isEmpty() ? "A new chapter of the story of Everwyn begins." : intro.replace("\n", " "));
         save();
         return "Chapter started. Callings begin once " + chapter.get("minPlayers").getAsInt() + " players are on.";
@@ -645,7 +694,7 @@ final class Story {
         while (archive.size() > 12) archive.remove(archive.size() - 1);
         String title = str(chapter, "title");
         chapter = null;
-        lore.chronicle("chapter", "The chapter closes", "\"" + title + "\" has come to an end. What happens next is not yet written.");
+        lore.chronicle("chapter", "The chapter closes", "And so \"" + title + "\" came to its end. The ink is drying on its last page, and the next page is blank. What happens now has not yet been written.");
         Notifier.send("server", "Chapter finished: " + title, why + ". The summary is ready in the app (Lore tab) so you can write the next chapter.", "scroll");
         events.add("event", null, "Chapter finished: " + title + " (summary in the Lore tab)");
         save();
@@ -661,10 +710,10 @@ final class Story {
         chapter.getAsJsonArray("callings").forEach(e -> all.add(e.getAsJsonObject()));
         long done = all.stream().filter(c -> str(c, "state").equals("done")).count();
         long failed = all.stream().filter(c -> str(c, "state").equals("failed")).count();
-        b.append("CHAPTER SUMMARY: ").append(str(chapter, "title")).append('\n');
-        b.append(DATE.format(Instant.ofEpochMilli(start))).append(" to ").append(DATE.format(Instant.ofEpochMilli(end)))
+        b.append(tale(start, end, all));
+        b.append("\n\n══════════  THE RECORD  ══════════\n");
+        b.append(str(chapter, "title")).append(", ").append(DATE.format(Instant.ofEpochMilli(start))).append(" to ").append(DATE.format(Instant.ofEpochMilli(end)))
                 .append(" (").append(plural(Math.max(1, Math.round((end - start) / (double) DAY)), "day")).append(")\n\n");
-        if (!str(chapter, "intro").isEmpty()) b.append("THE STORY YOU WROTE\n").append(str(chapter, "intro")).append("\n\n");
 
         b.append("CALLINGS: ").append(all.size()).append(" sent, ").append(done).append(" answered, ").append(failed).append(" failed\n");
         for (JsonObject c : all) {
@@ -756,6 +805,112 @@ final class Story {
         b.append("\nFULL CHRONICLE OF THIS CHAPTER\n");
         for (JsonObject e : chron) b.append("- ").append(DATE_TIME.format(Instant.ofEpochMilli(e.get("time").getAsLong()))).append(" | ")
                 .append(str(e, "title")).append(": ").append(str(e, "text")).append('\n');
+        return b.toString();
+    }
+
+    /* ======================= the tale: the chapter told as a story ======================= */
+
+    private static final String[] ORDINALS = {"First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth",
+            "Eleventh", "Twelfth", "Thirteenth", "Fourteenth", "Fifteenth", "Sixteenth", "Seventeenth", "Eighteenth", "Nineteenth", "Twentieth"};
+    private static final List<String> IMPORTANCE = List.of("war", "hero", "calling", "heart", "feud", "rival", "pvp", "crime", "owner", "arrival");
+
+    private String tale(long start, long end, List<JsonObject> callings) {
+        StringBuilder b = new StringBuilder();
+        String title = str(chapter, "title");
+        b.append("THE TALE OF ").append(title.toUpperCase(Locale.ROOT)).append("\n\n");
+        String intro = str(chapter, "intro").trim();
+        if (!intro.isEmpty()) b.append(paragraphs(intro)).append("\n\n");
+
+        Map<Integer, List<JsonObject>> byDay = new java.util.TreeMap<>();
+        for (JsonObject e : lore.chronicleSince(start)) {
+            if (str(e, "kind").equals("chapter")) continue;
+            int day = (int) ((e.get("time").getAsLong() - start) / DAY);
+            byDay.computeIfAbsent(day, k -> new ArrayList<>()).add(e);
+        }
+        if (byDay.isEmpty()) b.append("And then... nothing. The peoples of Everwyn kept to themselves, and the Chronicle's pages stayed blank. Sometimes the quietest chapters are the ones that hide the most.\n\n");
+        int lastDay = -1;
+        for (Map.Entry<Integer, List<JsonObject>> d : byDay.entrySet()) {
+            int day = d.getKey();
+            int gap = day - lastDay - 1;
+            if (lastDay >= 0 && gap >= 2)
+                b.append("For ").append(gap).append(" days after that, the Chronicle records little. The peoples of Everwyn went about their lives, the Heart beat on, and the world waited.\n\n");
+            lastDay = day;
+            List<JsonObject> entries = d.getValue();
+            b.append(day < ORDINALS.length ? "THE " + ORDINALS[day].toUpperCase(Locale.ROOT) + " DAY" : "DAY " + (day + 1)).append("\n");
+            b.append(mood(entries)).append(' ');
+            List<JsonObject> shown = entries;
+            if (entries.size() > 10) {
+                shown = entries.stream().sorted(java.util.Comparator.comparingInt(e -> {
+                    int i = IMPORTANCE.indexOf(str(e, "kind"));
+                    return i < 0 ? 99 : i;
+                })).limit(10).sorted(java.util.Comparator.comparingLong(e -> e.get("time").getAsLong())).toList();
+            }
+            boolean first = true;
+            for (JsonObject e : shown) {
+                if (!first) b.append("\n\n");
+                first = false;
+                b.append(str(e, "text"));
+            }
+            if (entries.size() > shown.size())
+                b.append("\n\nAnd there was more that day than any one page can hold: ").append(entries.size() - shown.size()).append(" other deeds are set down in the full Chronicle below.");
+            b.append("\n\n");
+        }
+        b.append("EPILOGUE\n").append(epilogue(callings));
+        return b.toString();
+    }
+
+    /** One opening line for a day, from what mostly happened. */
+    private String mood(List<JsonObject> entries) {
+        Map<String, Integer> kinds = new java.util.HashMap<>();
+        for (JsonObject e : entries) kinds.merge(str(e, "kind"), 1, Integer::sum);
+        boolean heartDown = entries.stream().anyMatch(e -> str(e, "kind").equals("heart") && str(e, "title").equals("Omen"));
+        if (kinds.getOrDefault("war", 0) > 0) return pick("It was a day of steel and war horns.", "It was a day the borderlands will not forget.", "Blood was the color of that day.");
+        if (kinds.getOrDefault("hero", 0) > 0) return pick("It was a day for heroes.", "Songs were born that day.");
+        if (heartDown) return pick("It was a day of omens.", "Something shifted at the center of the world that day.");
+        if (kinds.getOrDefault("pvp", 0) + kinds.getOrDefault("rival", 0) >= 2) return pick("It was a day of grudges.", "Old wounds opened that day, and new ones too.");
+        if (kinds.getOrDefault("crime", 0) >= 2) return pick("It was a day of thieves and broken walls.", "Not every enemy carries a banner, and that day proved it.");
+        if (kinds.getOrDefault("calling", 0) > 0) return pick("The callings came, and the peoples of Everwyn answered, or did not.", "Fate knocked on more than one door that day.");
+        return pick("It was a quieter day, but not an idle one.", "The world turned, and the Chronicle took note.");
+    }
+
+    private String epilogue(List<JsonObject> callings) {
+        StringBuilder b = new StringBuilder();
+        double h0 = chapter.get("heartStart").getAsDouble(), h1 = lore.heartNow();
+        String state = h1 >= 80 ? "blazing gold from root to crown" : h1 >= 60 ? "steady and warm" : h1 >= 40 ? "dim, like a lamp that needs oil" : h1 >= 20 ? "cracked and grey at the edges" : h1 >= 5 ? "dying, its branches going dark one by one" : "all but gone out";
+        if (h1 < h0 - 8) b.append("When the chapter closed, the Heart of Everwyn was weaker than when it began. It had fallen from ").append(Math.round(h0)).append(" to ").append(Math.round(h1)).append(" and now stood ").append(state).append(". Whatever the peoples of Everwyn did in these days, the Heart paid for it.");
+        else if (h1 > h0 + 8) b.append("When the chapter closed, the Heart of Everwyn was stronger than when it began. It had risen from ").append(Math.round(h0)).append(" to ").append(Math.round(h1)).append(" and now stood ").append(state).append(". Something in these days had healed it, at least a little.");
+        else b.append("When the chapter closed, the Heart of Everwyn stood much as it had at the start, ").append(state).append(". The world had not been saved, but it had not been lost either.");
+
+        Map<String, Double> f1 = lore.feudsNow();
+        String worst = null;
+        double hot = 0;
+        for (Map.Entry<String, Double> e : f1.entrySet()) if (e.getValue() > hot) { hot = e.getValue(); worst = e.getKey(); }
+        if (worst != null && hot >= 30) {
+            String[] p = worst.split("\\|");
+            Lore.People a = Lore.parse(p[0]), z = Lore.parse(p[1]);
+            if (a != null && z != null) b.append("\n\nThe bitterest hatred in the land now lay between ").append(a.display).append(" and ").append(z.display).append(hot >= 60 ? ". Their banners are sewn, their blades are sharp, and every child on both sides knows the other's name as a curse." : ". It has not yet come to open war, but no one would bet on that lasting.");
+        } else b.append("\n\nFor all their old grudges, the four peoples ended these days without a war in front of them. That kind of peace never lasts. But it is worth noticing while it does.");
+
+        Map<String, Integer> answered = new LinkedHashMap<>();
+        for (JsonObject c : callings) if (str(c, "state").equals("done") && c.has("doneBy")) for (JsonElement e : c.getAsJsonArray("doneBy")) answered.merge(e.getAsString(), 1, Integer::sum);
+        JsonObject killers = chapter.getAsJsonObject("stats").getAsJsonObject("killers");
+        String hero = answered.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+        String deadly = killers.entrySet().stream().max(java.util.Comparator.comparingInt(e -> e.getValue().getAsInt())).map(Map.Entry::getKey).orElse(null);
+        if (hero != null) b.append("\n\nOf all who walked Everwyn in these days, none answered the call more often than ").append(hero).append(".");
+        if (deadly != null) b.append(hero != null && hero.equals(deadly) ? " And none left more bodies behind them, either. Hero or monster? The next chapter may decide." : (hero != null ? " And" : "\n\n") + (hero != null ? " none" : "None") + " left more bodies behind them than " + deadly + ". The peoples of Everwyn will be watching that name.");
+        long failed = callings.stream().filter(c -> str(c, "state").equals("failed")).count();
+        if (failed > 0) b.append("\n\n").append(failed == 1 ? "One calling" : failed + " callings").append(" went unanswered, and the story bent around ").append(failed == 1 ? "it" : "each of them").append(" like a river around a stone.");
+        b.append("\n\nAnd so this chapter ends. The ink is drying. The next page is blank, and what is written on it has not yet been decided.");
+        return b.toString();
+    }
+
+    /** Owner's text: single line breaks join into flowing sentences, blank lines start a new paragraph. */
+    private static String paragraphs(String text) {
+        StringBuilder b = new StringBuilder();
+        for (String para : text.split("\\n\\s*\\n")) {
+            if (b.length() > 0) b.append("\n\n");
+            b.append(String.join(" ", java.util.Arrays.stream(para.split("\\n")).map(String::trim).filter(s -> !s.isEmpty()).toList()));
+        }
         return b.toString();
     }
 
@@ -1038,16 +1193,33 @@ final class Story {
         return null;
     }
 
-    private static List<String> linesOf(JsonObject c, String key, String[] fallback) {
+    private static List<String> linesOf(JsonObject c, String key, String[][] fallback) {
         List<String> out = new ArrayList<>();
         if (c.has(key) && c.get(key).isJsonArray()) for (JsonElement e : c.getAsJsonArray(key)) if (!e.getAsString().isBlank()) out.add(e.getAsString());
-        if (out.isEmpty()) out.add(fallback[new Random().nextInt(fallback.length)]);
+        if (out.isEmpty()) {
+            // pick the default lines once per calling, so the chat and the Chronicle tell the same story
+            JsonArray picked = new JsonArray();
+            for (String s : fallback[new Random().nextInt(fallback.length)]) picked.add(s);
+            c.add(key, picked);
+            picked.forEach(e -> out.add(e.getAsString()));
+        }
         return out;
     }
 
+    private String pick(String... options) {
+        return options[rnd.nextInt(options.length)];
+    }
+
+    /** All the lines of an outcome as one paragraph, for the Chronicle. */
     private static String firstLine(JsonObject c, String key) {
-        if (c.has(key) && c.get(key).isJsonArray() && c.getAsJsonArray(key).size() > 0) return c.getAsJsonArray(key).get(0).getAsString();
-        return "";
+        if (!c.has(key) || !c.get(key).isJsonArray()) return "";
+        List<String> parts = new ArrayList<>();
+        for (JsonElement e : c.getAsJsonArray(key)) {
+            String s = e.getAsString().trim();
+            if (s.isEmpty()) continue;
+            parts.add(s.matches(".*[.!?…\"”]$") ? s : s + ".");
+        }
+        return String.join(" ", parts);
     }
 
     private static JsonArray lines(String text) {

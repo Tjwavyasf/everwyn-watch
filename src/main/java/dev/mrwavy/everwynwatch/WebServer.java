@@ -135,6 +135,15 @@ public final class WebServer {
             return;
         }
         failures.remove(ip);
+        // One person per login: every login except the owner's works on one device only
+        String deviceProblem = s.accounts.checkDevice(me, ex.getRequestHeaders().getFirst("X-Watch-Device"), ip);
+        if (deviceProblem != null) {
+            JsonObject o = new JsonObject();
+            o.addProperty("error", deviceProblem);
+            o.addProperty("deviceLocked", true);
+            sendJson(ex, 403, o.toString());
+            return;
+        }
         boolean staff = me.role() != Accounts.Role.VIEWER;
         boolean admin = me.role() == Accounts.Role.OWNER || me.role() == Accounts.Role.ADMIN;
 
@@ -342,6 +351,10 @@ public final class WebServer {
                 }
                 String name = q.getOrDefault("player", "");
                 sendJson(ex, 200, onServer(() -> Inventories.get(s.server, name).toString(), 10));
+            }
+            case "/api/achievementlog" -> {
+                if (!staff) { sendJson(ex, 403, error("Only staff can see this")); return; }
+                sendJson(ex, 200, s.advancements == null ? "{\"entries\":[]}" : s.advancements.json("1".equals(q.get("flagged")), q.get("player"), 200).toString());
             }
             case "/api/stafflimits" -> {
                 if (!staff) { sendJson(ex, 403, error("Only staff can see this")); return; }

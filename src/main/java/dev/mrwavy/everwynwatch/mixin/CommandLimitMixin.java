@@ -9,11 +9,23 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Daily creative/teleport limits for listed staff (see StaffLimits). Every player command passes through here. */
+/**
+ * Daily creative/teleport limits and no player killing for listed staff (see StaffLimits). Every player command passes
+ * through here. Also remembers which command is running, so an achievement given by /advancement can be told apart.
+ */
 @Mixin(CommandManager.class)
 public abstract class CommandLimitMixin {
     @Inject(method = "execute(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)I", at = @At("HEAD"), cancellable = true)
     private void everwyn$staffLimits(ParseResults<ServerCommandSource> parse, String command, CallbackInfoReturnable<Integer> cir) {
-        if (StaffLimits.blocked(parse, command)) cir.setReturnValue(0);
+        if (StaffLimits.blocked(parse, command)) {
+            cir.setReturnValue(0);
+            return;
+        }
+        StaffLimits.runningCommand = command;
+    }
+
+    @Inject(method = "execute(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)I", at = @At("RETURN"))
+    private void everwyn$done(ParseResults<ServerCommandSource> parse, String command, CallbackInfoReturnable<Integer> cir) {
+        StaffLimits.runningCommand = null;
     }
 }

@@ -24,6 +24,7 @@ final class Services {
     StaffLimits limits;
     Lore lore;
     Story story;
+    AdvancementWatch advancements;
     CrashReports crashes;
     final SchematicPlacer schematics = new SchematicPlacer();
 }

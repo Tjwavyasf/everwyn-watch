@@ -5,9 +5,12 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.ParseResults;
 import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.world.GameMode;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,6 +26,8 @@ import java.util.Set;
  * (default 2). Applies in game to the Minecraft names in the config's limitedStaff list (their
  * /gamemode and /tp commands, F3+F4 included) and in the app to moderator logins. Every use and every
  * blocked try goes in the app's activity log. Counts reset at midnight (server time).
+ * Each creative use lasts staffCreativeMinutes; when it runs out (or if they're in creative/spectator without a use,
+ * however they got there) they're put back in survival. Limited staff can't hurt or kill other players at all.
  */
 public final class StaffLimits {
     enum Kind { CREATIVE, TELEPORT }
@@ -35,6 +40,11 @@ public final class StaffLimits {
     private final Path file;
     private LocalDate day = LocalDate.now();
     private final Map<String, int[]> uses = new HashMap<>(); // name -> [creative, teleport]
+    private final Map<String, Long> creativeUntil = new HashMap<>(); // name -> when their current creative use ends
+    private final Map<String, Long> warned = new HashMap<>();
+    private int ticks;
+    /** The command running right now (set by the command hook), so other code can tell commands apart. */
+    public static volatile String runningCommand;
 
     StaffLimits(Services s, Path file) {
         this.s = s;
@@ -62,6 +72,9 @@ public final class StaffLimits {
         StaffLimits l = instance;
         if (l == null || name == null) return false;
         for (String n : l.s.cfg.limitedStaff) if (n.equalsIgnoreCase(name)) return true;
+        // moderator app logins named after their Minecraft name are limited in game too
+        for (WatchConfig.AccountEntry a : l.s.cfg.accounts)
+            if (a.name != null && a.name.equalsIgnoreCase(name) && Accounts.role(a.role) == Accounts.Role.HELPER) return true;
         return false;
     }
 
@@ -74,6 +87,7 @@ public final class StaffLimits {
         if (!now.equals(day)) {
             day = now;
             uses.clear();
+            creativeUntil.clear();
         }
     }
 
@@ -83,8 +97,99 @@ public final class StaffLimits {
         int[] u = uses.computeIfAbsent(name.toLowerCase(Locale.ROOT), x -> new int[2]);
         if (u[k.ordinal()] >= limit(k)) return false;
         u[k.ordinal()]++;
+        if (k == Kind.CREATIVE) startCreative(name);
         save();
         return true;
+    }
+
+    private void startCreative(String name) {
+        long mins = Math.max(1, s.cfg.staffCreativeMinutes);
+        creativeUntil.put(name.toLowerCase(Locale.ROOT), System.currentTimeMillis() + mins * 60_000L);
+        warned.remove(name.toLowerCase(Locale.ROOT));
+    }
+
+    /** True while this player has a creative use running. */
+    synchronized boolean inCreativeTime(String name) {
+        Long until = creativeUntil.get(name.toLowerCase(Locale.ROOT));
+        return until != null && until > System.currentTimeMillis();
+    }
+
+    /**
+     * Server thread, every tick: limited staff in creative or spectator without a running creative use go back to survival,
+     * whatever put them there (a command, F3+F4, another op, the app, a mod).
+     */
+    void tick() {
+        if (++ticks < 20) return;
+        ticks = 0;
+        long now = System.currentTimeMillis();
+        for (ServerPlayerEntity p : s.server.getPlayerManager().getPlayerList()) {
+            GameMode gm = p.interactionManager.getGameMode();
+            if (gm != GameMode.CREATIVE && gm != GameMode.SPECTATOR) continue;
+            String name = p.getGameProfile().getName();
+            if (!isLimited(name)) continue;
+            String key = name.toLowerCase(Locale.ROOT);
+            Long until;
+            synchronized (this) {
+                rollDay();
+                until = creativeUntil.get(key);
+            }
+            if (until != null && until > now) {
+                if (until - now <= 60_000L && !warned.containsKey(key)) {
+                    warned.put(key, now);
+                    p.sendMessage(Text.literal("Everwyn: 1 minute of creative left.").formatted(Formatting.GOLD), false);
+                }
+                continue;
+            }
+            int left = left(name, Kind.CREATIVE);
+            p.changeGameMode(GameMode.SURVIVAL);
+            p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOW_FALLING, 200, 0, false, false, true)); // don't fall to their death
+            String msg = left <= 0
+                    ? "Creative limit reached for today (" + limit(Kind.CREATIVE) + " of " + limit(Kind.CREATIVE) + " used). You're back in survival. It resets at midnight."
+                    : "Your creative time is up. You're back in survival. Creative uses left today: " + left + ".";
+            p.sendMessage(Text.literal(msg).formatted(left <= 0 ? Formatting.RED : Formatting.GOLD), false);
+            s.accounts.record(new Accounts.Account(name + " (in game)", Accounts.Role.HELPER), "staff_creative",
+                    (until == null ? "was in " + gm.getName() + " without a creative use" : "creative time ran out") + ", put back in survival (" + left + " left today)");
+            synchronized (this) {
+                creativeUntil.remove(key);
+                save();
+            }
+        }
+    }
+
+    /** Limited staff may never hurt or kill another player. Server thread. */
+    static boolean mayHurt(ServerPlayerEntity attacker, ServerPlayerEntity victim) {
+        if (attacker == victim) return true;
+        if (!isLimited(attacker.getGameProfile().getName())) return true;
+        StaffLimits l = instance;
+        if (l != null) {
+            String key = attacker.getGameProfile().getName().toLowerCase(Locale.ROOT);
+            long now = System.currentTimeMillis();
+            Long last = l.warned.get(key + "|pvp");
+            if (last == null || now - last > 10_000L) {
+                l.warned.put(key + "|pvp", now);
+                attacker.sendMessage(Text.literal("Staff can't hurt or kill players.").formatted(Formatting.RED), true);
+            }
+        }
+        return false;
+    }
+
+    /** "/gamemode creative Steve" from someone who isn't Steve. */
+    static boolean targetsSomeoneElse(String command, String self) {
+        String[] t = command.trim().replaceFirst("^/", "").split("\\s+");
+        String first = t[0].toLowerCase(Locale.ROOT);
+        int targetAt = first.endsWith("gmc") || first.endsWith("gmsp") ? 1 : 2;
+        if (t.length <= targetAt) return false;
+        String target = t[targetAt];
+        return !(target.equalsIgnoreCase(self) || target.equals("@s"));
+    }
+
+    /** /kill, /damage and /execute ... run kill|damage aimed at someone (not just yourself). */
+    static boolean isKillCommand(String command) {
+        String c = " " + command.trim().replaceFirst("^/", "").toLowerCase(Locale.ROOT) + " ";
+        String[] t = c.trim().split("\\s+");
+        String first = t[0].contains(":") ? t[0].substring(t[0].indexOf(':') + 1) : t[0];
+        if ((first.equals("kill") || first.equals("damage")) && t.length > 1 && !t[1].equals("@s")) return true;
+        return first.equals("execute") && (c.contains(" run kill ") || c.contains(" run damage ") || c.contains(" run minecraft:kill ") || c.contains(" run minecraft:damage "));
     }
 
     synchronized int left(String name, Kind k) {
@@ -107,9 +212,20 @@ public final class StaffLimits {
             String name = p.getGameProfile().getName();
             if (!isLimited(name)) return false;
             if (parse.getContext().getNodes().isEmpty() || parse.getReader().canRead()) return false; // won't run anyway (typo / no permission)
+            Accounts.Account who = new Accounts.Account(name + " (in game)", Accounts.Role.HELPER);
+            if (isKillCommand(command)) {
+                p.sendMessage(Text.literal("Staff can't kill or hurt players with commands.").formatted(Formatting.RED), false);
+                l.s.accounts.record(who, "staff_kill", "tried to kill or hurt with a command: /" + command);
+                return true;
+            }
             Kind k = classify(command);
             if (k == null) return false;
-            Accounts.Account who = new Accounts.Account(name + " (in game)", Accounts.Role.HELPER);
+            if (k == Kind.CREATIVE && targetsSomeoneElse(command, name)) {
+                p.sendMessage(Text.literal("Staff can only put themselves in creative or spectator.").formatted(Formatting.RED), false);
+                l.s.accounts.record(who, "staff_creative", "tried to put someone else in creative: /" + command);
+                return true;
+            }
+            if (k == Kind.CREATIVE && l.inCreativeTime(name)) return false; // already in a creative use (e.g. switching creative <-> spectator)
             if (l.tryUse(name, k)) {
                 int left = l.left(name, k);
                 p.sendMessage(Text.literal("Everwyn: " + what(k) + " uses left today: " + left).formatted(Formatting.GOLD), false);
@@ -140,6 +256,10 @@ public final class StaffLimits {
     String checkApp(String login, JsonObject req) {
         Kind k = kindOf(req);
         if (k == null) return null;
+        String target = req.has("player") ? req.get("player").getAsString() : "";
+        if (!target.equalsIgnoreCase(login))
+            return "Moderators can only change their own game mode or move themselves. Ask the owner to name your login after your Minecraft name (" + login + " doesn't match " + target + ").";
+        if (k == Kind.CREATIVE && inCreativeTime(login)) return null;
         if (tryUse(login, k)) return null;
         return "You've used " + what(k) + " " + limit(k) + " times today. It resets at midnight.";
     }
@@ -149,6 +269,7 @@ public final class StaffLimits {
         JsonObject o = new JsonObject();
         o.addProperty("creativePerDay", s.cfg.staffCreativePerDay);
         o.addProperty("teleportPerDay", s.cfg.staffTeleportPerDay);
+        o.addProperty("creativeMinutes", s.cfg.staffCreativeMinutes);
         JsonArray names = new JsonArray();
         s.cfg.limitedStaff.forEach(names::add);
         o.add("staff", names);
@@ -182,6 +303,7 @@ public final class StaffLimits {
         try {
             JsonObject o = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             if (!LocalDate.now().toString().equals(o.has("day") ? o.get("day").getAsString() : "")) return;
+            if (o.has("creativeUntil")) for (var e : o.getAsJsonObject("creativeUntil").entrySet()) creativeUntil.put(e.getKey(), e.getValue().getAsLong());
             for (var e : o.getAsJsonObject("uses").entrySet()) {
                 JsonObject u = e.getValue().getAsJsonObject();
                 uses.put(e.getKey(), new int[]{u.get("creative").getAsInt(), u.get("teleport").getAsInt()});
@@ -203,6 +325,9 @@ public final class StaffLimits {
                 all.add(n, x);
             });
             o.add("uses", all);
+            JsonObject cu = new JsonObject();
+            creativeUntil.forEach(cu::addProperty);
+            o.add("creativeUntil", cu);
             Files.writeString(file, o.toString(), StandardCharsets.UTF_8);
         } catch (Exception e) {
             EverwynWatch.LOG.debug("Couldn't save {}", file, e);

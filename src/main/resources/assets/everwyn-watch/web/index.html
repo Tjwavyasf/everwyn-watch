@@ -419,6 +419,13 @@ i.wl-green{background:#5fd38a;box-shadow:0 0 6px #5fd38a} i.wl-yellow{background
 .chron.k-war h4{color:#ff9fae} .chron.k-heart h4{color:#9fe0d8} .chron.k-hero h4{color:#ffe08a} .chron.k-owner h4{color:var(--gold)}
 .peoples{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;font-size:12px;text-align:center}
 .peoples b{display:block;font-family:var(--f-head);font-size:16px}
+.ach .achicon{position:relative}
+.achhow{position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 11px/1 var(--f-body);color:#fff;box-shadow:0 0 0 2px var(--panel)}
+.achhow.ok{background:#3f9a55} .achhow.bad{background:#c43a4f}
+.achhow.inl{position:static;display:inline-grid;vertical-align:-3px;width:16px;height:16px;box-shadow:none}
+.achrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.achrow:last-child{border-bottom:0}
+.achrow .t{flex:1;min-width:0}
 #modal .card{max-height:calc(100dvh - 24px);overflow:auto}
 .field textarea{width:100%;min-height:84px;padding:9px 10px;font:15px/1.4 var(--f-body);border:0;resize:vertical}
 .field .fhint{font-size:12px;color:var(--muted);margin-top:3px}
@@ -442,6 +449,18 @@ i.wl-green{background:#5fd38a;box-shadow:0 0 6px #5fd38a} i.wl-yellow{background
 .poolrow .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .poolrow .btns .btn{width:auto;padding:0 10px;min-height:30px;font-size:11px}
 .poolrow.used{opacity:.55}
+.book{padding:18px 18px 14px;background:radial-gradient(ellipse at 50% 0%,rgba(227,184,102,.08),transparent 60%),linear-gradient(180deg,#151020,#100c18)}
+.book .bdate{display:flex;align-items:center;justify-content:center;gap:10px;font:600 12px/1.3 var(--f-head);letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:4px 0 12px;text-align:center}
+.book .bdate span{color:var(--gold3);font-size:14px;letter-spacing:0}
+.book .bp{font:17px/1.68 var(--f-body);color:#e6dccb;margin:0 0 14px}
+.book .bday .bp:first-of-type::first-letter,.book .bdate+.bp::first-letter{float:left;font:700 46px/.9 var(--f-title);color:var(--gold2);margin:5px 8px 0 0;text-shadow:0 0 18px rgba(227,184,102,.35)}
+.book .blead{font:600 13px/1 var(--f-head);letter-spacing:.08em;text-transform:uppercase;color:var(--gold2)}
+.book .bp.bk-war .blead{color:#ff9fae}.book .bp.bk-heart .blead{color:#9fe0d8}
+.book .bfleur{text-align:center;color:var(--gold3);margin:4px 0 16px;letter-spacing:.4em;font-size:12px}
+.book .btitle{font:700 24px/1.2 var(--f-title);color:var(--gold2);text-align:center;margin:4px 0 2px;text-shadow:0 0 22px rgba(227,184,102,.3)}
+.book .bsub{text-align:center;font:italic 14px var(--f-body);color:var(--muted);margin-bottom:16px}
+.book .blist{font:14px/1.55 var(--f-body);color:#d8cfbf;margin:0 0 14px;white-space:pre-wrap}
+.bookfull{margin:0 0 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);max-height:68vh;overflow:auto}
 .summary-pre{white-space:pre-wrap;font:13px/1.45 var(--f-body);background:rgba(7,6,11,.85);box-shadow:inset 0 0 0 1px var(--line);border-radius:6px;padding:10px;max-height:55vh;overflow:auto;margin:0 0 10px}
 </style>
 </head>
@@ -535,6 +554,7 @@ i.wl-green{background:#5fd38a;box-shadow:0 0 6px #5fd38a} i.wl-yellow{background
       <div class="wrap">
         <div class="card banner hidden" id="restartBanner"></div>
         <div id="watchBox"></div>
+        <div id="achCheckBox"></div>
         <div class="stats" id="perfNow"></div>
         <div class="filters" id="perfRange" style="margin-top:10px"></div>
         <div class="card" style="padding:10px"><div class="l pix" style="font-size:10px;color:var(--muted)">TPS (20 is perfect)</div><canvas class="chart" id="chartTps"></canvas></div>
@@ -628,7 +648,8 @@ const store = {
 };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /** What this login is allowed to do (owner/admin: everything; helper: a few things; viewer: nothing). */
-const canDo = a => !!(state?.adminActions && state?.me && (state.me.can.includes("*") || state.me.can.includes(a)));
+const OWNER_ONLY_ACTS = new Set(["kill", "smite", "account_add", "account_remove", "account_role", "account_reset_device", "admin_name", "pack_undo"]);
+const canDo = a => !!(state?.adminActions && state?.me && (!OWNER_ONLY_ACTS.has(a) || state.me.role === "owner") && (state.me.can.includes("*") || state.me.can.includes(a)));
 const canAll = () => canDo("*") && state.me.can.includes("*");
 const isStaff = () => !!(state?.me && state.me.role !== "viewer");
 const DIM_NAMES = {"minecraft:overworld":"Overworld","minecraft:the_nether":"Nether","minecraft:the_end":"The End"};
@@ -651,6 +672,12 @@ function goTo(dim, x, z, minScale = 2) {
 }
 
 let TOKEN = store.get("ew_token") || "";
+// One person per login: this device's id (made once, kept on the phone)
+let DEVICE = store.get("ew_device") || "";
+if (!/^[A-Za-z0-9-]{16,64}$/.test(DEVICE)) {
+  DEVICE = (crypto.randomUUID ? crypto.randomUUID() : Array.from({ length: 32 }, () => "0123456789abcdef"[Math.random() * 16 | 0]).join(""));
+  store.set("ew_device", DEVICE);
+}
 let state = null, online = true;
 let lastEvent = 0, events = [], feedFilter = "all";
 let currentView = "map";
@@ -658,10 +685,14 @@ let sheetPlayer = null, sheetMode = null;
 
 /* ---------- api ---------- */
 async function api(path, opts = {}) {
-  const headers = { "X-Watch-Token": TOKEN };
+  const headers = { "X-Watch-Token": TOKEN, "X-Watch-Device": DEVICE };
   if (opts.body) headers["Content-Type"] = "application/json";
   const res = await fetch(path, { ...opts, headers });
   if (res.status === 401) { logout("That token didn't work."); throw new Error("auth"); }
+  if (res.status === 403) {
+    const d = await res.clone().json().catch(() => null);
+    if (d?.deviceLocked) { logout(d.error); throw new Error("auth"); }
+  }
   return res;
 }
 async function action(body) {
@@ -680,8 +711,9 @@ $("#loginForm").addEventListener("submit", async e => {
   TOKEN = $("#tokenIn").value.trim();
   $("#loginErr").textContent = "";
   try {
-    const res = await fetch("/api/ping", { headers: { "X-Watch-Token": TOKEN } });
+    const res = await fetch("/api/ping", { headers: { "X-Watch-Token": TOKEN, "X-Watch-Device": DEVICE } });
     if (res.ok) { store.set("ew_token", TOKEN); start(); }
+    else if (res.status === 403) $("#loginErr").textContent = (await res.json().catch(() => ({}))).error || "This login can't be used here.";
     else if (res.status === 429) $("#loginErr").textContent = "Too many tries. Wait a few minutes.";
     else $("#loginErr").textContent = "That token didn't work.";
   } catch { $("#loginErr").textContent = "Can't reach the server."; }
@@ -756,7 +788,7 @@ function showView(v) {
   if (v === "deaths") loadDeaths();
   if (v === "players") loadBoard();
   if (v === "lore") loadLore();
-  if (v === "server") { loadAlerts(); loadStaffLimits(); lastPub = state?.publicLeaderboard; loadPerf(); loadAccounts(); renderServerTab(); loadPack(); loadRestartStatus(); loadCrashes(); renderLadderBox(); }
+  if (v === "server") { loadAchCheck(); loadAlerts(); loadStaffLimits(); lastPub = state?.publicLeaderboard; loadPerf(); loadAccounts(); renderServerTab(); loadPack(); loadRestartStatus(); loadCrashes(); renderLadderBox(); }
 }
 $("#tipClose").addEventListener("click", () => { store.set("ew_tip", "1"); $("#installTip").classList.add("hidden"); });
 
@@ -1794,20 +1826,27 @@ async function openAchievements(name) {
     const a = e.target.closest("[data-ach]");
     if (a) {
       const it = ACH.data.tabs[ACH.tab].items[+a.dataset.ach];
-      choose(it.title, `${it.desc}\n\n${it.done ? "Done" + (it.time ? " " + ago(it.time) + " (" + new Date(it.time).toLocaleDateString() + ")" : "") : it.pct ? "In progress: " + it.pct + "%" : "Not done yet"} · ${({ task: "Advancement", goal: "Goal", challenge: "Challenge" })[it.frame] || it.frame}`, []);
+      const howLine = !it.done ? "" : it.how === "survival" ? "\n\n✔ Earned legit, in survival."
+        : it.how === "creative" ? "\n\n⚠ Earned in creative or spectator: " + it.howText + "."
+        : it.how === "after_creative" ? "\n\n⚠ Earned " + it.howText + "."
+        : it.how === "command" ? "\n\n⚠ Given by a command: " + it.howText + "."
+        : "\n\nEarned before the achievement check started, so it's unknown how.";
+      choose(it.title, `${it.desc}\n\n${it.done ? "Done" + (it.time ? " " + ago(it.time) + " (" + new Date(it.time).toLocaleDateString() + ")" : "") : it.pct ? "In progress: " + it.pct + "%" : "Not done yet"} · ${({ task: "Advancement", goal: "Goal", challenge: "Challenge" })[it.frame] || it.frame}${howLine}`, []);
     }
   });
   achRender();
 }
 function achRender() {
   const d = ACH.data, tab = d.tabs[ACH.tab];
-  $("#achSub").textContent = `${d.done} of ${d.total} done${d.online ? "" : " · from their last save"}`;
+  const all = d.tabs.flatMap(t => t.items), bad = all.filter(i => i.how === "creative" || i.how === "command" || i.how === "after_creative").length, legit = all.filter(i => i.how === "survival").length;
+  $("#achSub").textContent = `${d.done} of ${d.total} done${d.online ? "" : " · from their last save"} · ${legit} legit in survival${bad ? ` · ${bad} with creative or commands` : ""}`;
   const pct = n => Math.round(n.done / Math.max(1, n.total) * 100);
   $("#achBox").innerHTML = `<div class="bar" style="margin:0 0 10px"><span style="width:${pct(d)}%;background:var(--gold)"></span></div>
     <div class="chips" style="flex-wrap:wrap;margin-bottom:10px">${d.tabs.map((t, i) => `<button class="chip ${i === ACH.tab ? "on" : ""}" data-acht="${i}">${esc(t.title)} · ${t.done}/${t.total}</button>`).join("")}</div>
     <div class="mcpanel"><div class="mcname">${esc(tab.title)} · ${pct(tab)}%</div>
     <div class="achgrid">${tab.items.map((it, i) => `<div class="ach ${it.done ? "done" : ""} ${esc(it.frame)}" data-ach="${i}" title="${esc(it.title)}">
-      <div class="achicon">${itemFace(it.icon)}</div><div class="achname">${esc(it.title)}</div></div>`).join("")}</div></div>`;
+      <div class="achicon">${itemFace(it.icon)}${it.how && it.how !== "before" ? `<span class="achhow ${it.how === "survival" ? "ok" : "bad"}" title="${esc(it.howText || "")}">${it.how === "survival" ? "✔" : it.how === "command" ? "/" : "C"}</span>` : ""}</div><div class="achname">${esc(it.title)}</div></div>`).join("")}</div></div>
+    <p class="hint" style="margin-top:8px"><span class="achhow ok inl">✔</span> earned in survival · <span class="achhow bad inl">C</span> in creative, or within 2 hours after being in creative (could be creative items) · <span class="achhow bad inl">/</span> given by a command. Unmarked ones were earned before the check started${d.trackedSince ? " (" + new Date(d.trackedSince).toLocaleDateString() + ")" : ""}.</p>`;
 }
 
 /* ---------- spawn mobs, tame pets for a player ---------- */
@@ -1904,7 +1943,7 @@ async function placeSchematic(dim, x, y, z, status) {
     if (file.size > 8 * 1024 * 1024) { toast("That file is over 8 MB"); return; }
     toast("Uploading…");
     try {
-      const res = await fetch("/api/schematic", { method: "POST", headers: { "X-Watch-Token": TOKEN, "X-File-Name": file.name }, body: file });
+      const res = await fetch("/api/schematic", { method: "POST", headers: { "X-Watch-Token": TOKEN, "X-Watch-Device": DEVICE, "X-File-Name": file.name }, body: file });
       const d = await res.json();
       if (!res.ok) { toast(d.error || "Couldn't read that file"); return; }
       info = d;
@@ -2000,6 +2039,29 @@ function updateAlertBadge() {
   if (b) b.classList.toggle("badge", isStaff() && (state?.lastAlert || 0) > seenAlert());
   if (currentView === "server" && isStaff() && (state?.lastAlert || 0) !== lastAlertSeenInState) { lastAlertSeenInState = state?.lastAlert || 0; loadAlerts(); }
 }
+/* ---------- achievement check: legit survival or creative/commands ---------- */
+let achCheck = { flagged: true, player: "", data: null };
+async function loadAchCheck() {
+  if (!isStaff()) { $("#achCheckBox").innerHTML = ""; return; }
+  try {
+    achCheck.data = await (await api(`/api/achievementlog?flagged=${achCheck.flagged ? 1 : 0}&player=${encodeURIComponent(achCheck.player)}`)).json();
+  } catch (e) { return; }
+  renderAchCheck();
+}
+function renderAchCheck() {
+  const d = achCheck.data; if (!d) return;
+  const badge = h => h === "survival" ? `<span class="achhow ok inl">✔</span>` : `<span class="achhow bad inl">${h === "command" ? "/" : "C"}</span>`;
+  $("#achCheckBox").innerHTML = `<h2 class="sec">Achievement check</h2><div class="card">
+    <p class="hint" style="margin-top:0">Every achievement is checked when it's earned: legit in survival, in creative, soon after creative (could be creative items), or given by a command. ${d.flagged} of ${d.total} were not legit${d.since ? " since " + new Date(d.since).toLocaleDateString() : ""}.</p>
+    <div class="filters" style="margin:0 0 6px"><button class="chip ${achCheck.flagged ? "on" : ""}" data-acf="1">Not legit only</button><button class="chip ${achCheck.flagged ? "" : "on"}" data-acf="0">Everything</button></div>
+    <input class="bfield" id="acPlayer" type="search" placeholder="Only this player…" value="${esc(achCheck.player)}" autocomplete="off">
+    ${(d.entries || []).slice(0, 60).map(e => `<div class="achrow">${badge(e.how)}<div class="t"><b>${esc(e.player)}</b> got <b style="color:var(--gold2)">${esc(e.title)}</b>
+      <div class="sub" style="white-space:normal">${esc(e.desc || "")}${e.desc ? " · " : ""}${esc(e.text)} · ${ago(e.time)}</div></div></div>`).join("") || `<p class="hint">Nothing here${achCheck.flagged ? " (no achievements earned in creative or by commands)" : " yet"}.</p>`}
+  </div>`;
+}
+$("#achCheckBox").addEventListener("click", e => { const b = e.target.closest("[data-acf]"); if (b) { achCheck.flagged = b.dataset.acf === "1"; loadAchCheck(); } });
+$("#achCheckBox").addEventListener("change", e => { if (e.target.id === "acPlayer") { achCheck.player = e.target.value.trim(); loadAchCheck(); } });
+
 async function loadAlerts() {
   if (!isStaff()) { $("#watchBox").innerHTML = ""; return; }
   try { const r = await api("/api/alerts"); const d = await r.json(); alertsData = r.ok ? d : { error: d.error || "Couldn't load alerts" }; }
@@ -2202,12 +2264,13 @@ function renderStaffLimits() {
   if (state.me?.role === "helper") {
     h += `<div class="card"><div class="stats"><div class="stat"><div class="l">Creative left today</div><div class="v">${d.creativeLeft} of ${d.creativePerDay}</div></div>
       <div class="stat"><div class="l">Teleports left today</div><div class="v">${d.teleportLeft} of ${d.teleportPerDay}</div></div></div>
-      <p class="hint">Resets at midnight. Switching back to survival is free.</p></div>`;
+      <p class="hint">Each creative use lasts ${d.creativeMinutes} minutes, then you're put back in survival. Resets at midnight. You can only use these on yourself, and staff can't hurt or kill players.</p></div>`;
   } else if (canAll()) {
     const today = d.today || {};
-    h += `<div class="card"><p class="hint" style="margin-top:0">Staff on this list can go into creative (or spectator) and teleport only a few times a day, in game (/gamemode, F3+F4, /tp) and with moderator logins in the app. Every use shows in the activity log below. Resets at midnight.</p>
+    h += `<div class="card"><p class="hint" style="margin-top:0">Staff on this list can go into creative (or spectator) and teleport only a few times a day, in game (/gamemode, F3+F4, /tp) and with moderator logins in the app. Each creative use lasts the minutes below; when it's over, or their uses are gone, they're put straight back in survival with a "limit reached" message, however they got into creative. They can't put anyone else in creative, and they can't hurt or kill players (hits, /kill, /damage). Every use shows in the activity log below. Resets at midnight.</p>
       <div class="stats"><div class="field"><label>Creative per day</label><input type="number" id="slCreative" min="0" max="50" value="${d.creativePerDay}"></div>
       <div class="field"><label>Teleports per day</label><input type="number" id="slTeleport" min="0" max="50" value="${d.teleportPerDay}"></div></div>
+      <div class="field"><label>Minutes per creative use</label><input type="number" id="slMinutes" min="1" max="600" value="${d.creativeMinutes}"></div>
       ${(d.staff || []).map(n => { const u = today[n.toLowerCase()] || { creative: 0, teleport: 0 };
         return `<div class="mobrow"><span class="n"><b>${esc(n)}</b><span class="sub" style="display:block">Today: creative ${u.creative}/${d.creativePerDay} · teleport ${u.teleport}/${d.teleportPerDay}</span></span><button class="btn small red" data-slrm="${esc(n)}" style="width:auto;padding:0 10px">Remove</button></div>`; }).join("") || `<div class="sub">Nobody on the list yet.</div>`}
       <div class="actions"><button class="btn green" id="slAdd" style="grid-column:1/-1">+ Add a staff member</button></div>
@@ -2216,9 +2279,10 @@ function renderStaffLimits() {
   box.innerHTML = h;
 }
 $("#staffBox").addEventListener("change", e => {
-  const id = e.target.id; if (id !== "slCreative" && id !== "slTeleport") return;
-  const n = Math.round(+e.target.value); if (!(n >= 0 && n <= 50)) { toast("Pick a number from 0 to 50"); return; }
-  action({ action: "staff_limit_settings", [id === "slCreative" ? "creative" : "teleport"]: n }).then(loadStaffLimits);
+  const id = e.target.id; if (id !== "slCreative" && id !== "slTeleport" && id !== "slMinutes") return;
+  const n = Math.round(+e.target.value), max = id === "slMinutes" ? 600 : 50, min = id === "slMinutes" ? 1 : 0;
+  if (!(n >= min && n <= max)) { toast(`Pick a number from ${min} to ${max}`); return; }
+  action({ action: "staff_limit_settings", [id === "slCreative" ? "creative" : id === "slTeleport" ? "teleport" : "minutes"]: n }).then(loadStaffLimits);
 });
 $("#staffBox").addEventListener("click", async e => {
   if (e.target.id === "slAdd") {
@@ -2241,6 +2305,35 @@ async function loadLore() {
     loreData = l; storyData = s; renderLore();
   }
   catch (e) { if (e.message !== "auth") $("#loreBox").innerHTML = `<div class="card sub">Couldn't open the Chronicle.</div>`; }
+}
+/** The Chronicle as a storybook: newest day first, each day a page with a drop cap, entries in the order they happened. maxDays 0 = all. */
+function bookHtml(entries, maxDays) {
+  const days = [];
+  for (const e of entries) {
+    const key = new Date(e.time).toDateString();
+    let d = days[days.length - 1];
+    if (!d || d.key !== key) { if (maxDays && days.length >= maxDays) break; d = { key, time: e.time, items: [] }; days.push(d); }
+    d.items.push(e);
+  }
+  return days.map(d => `<section class="bday"><div class="bdate"><span>❦</span>${esc(new Date(d.time).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }))}<span>❦</span></div>
+    ${d.items.slice().reverse().map(e => `<p class="bp bk-${esc(e.kind)}"><b class="blead">${esc(e.title)}.</b> ${esc(e.text)}</p>`).join("")}</section>`).join(`<div class="bfleur">✦ ✦ ✦</div>`);
+}
+function openBook() {
+  formDialog("The Chronicle of Everwyn", `<div class="book bookfull">${bookHtml(loreData?.chronicle || [], 0)}</div>`, null);
+}
+/** A chapter summary laid out like a book: ALL-CAPS lines become headings, the rest flowing paragraphs. */
+function summaryHtml(text) {
+  return String(text || "").split(/\n\s*\n/).map(block => {
+    const lines = block.split("\n").filter(l => l.trim());
+    let out = "";
+    while (lines.length && /[A-Z]/.test(lines[0]) && !/[a-z]/.test(lines[0]) && lines[0].trim().length > 2) {
+      const hl = lines.shift().trim().replace(/^[═=\s]+|[═=\s]+$/g, "");
+      out += /^THE TALE OF /.test(hl) ? `<h2 class="btitle">${esc(hl.slice(12))}</h2><div class="bsub">A tale of Everwyn</div>`
+        : `<div class="bdate"><span>❦</span>${esc(hl)}<span>❦</span></div>`;
+    }
+    if (!lines.length) return out;
+    return out + (lines.some(l => /^\s*[-•]/.test(l)) || lines.some(l => /:\s*\d/.test(l)) ? `<div class="blist">${lines.map(l => `<div>${esc(l)}</div>`).join("")}</div>` : `<p class="bp">${esc(lines.join(" "))}</p>`);
+  }).join("");
 }
 function heartWords(h) {
   if (h >= 80) return "Blazing with light";
@@ -2282,8 +2375,10 @@ function renderLore() {
   if ((d.rivals || []).length) {
     h += `<h2 class="sec">Rivals</h2><div class="card">${d.rivals.map(r => `<div class="mobrow"><span class="n"><b>${esc(r.a)}</b> vs <b>${esc(r.b)}</b><span class="sub" style="display:block">Last fight ${ago(r.last)}</span></span><span class="val">${r.ka} : ${r.kb}</span></div>`).join("")}</div>`;
   }
-  h += `<h2 class="sec">The Chronicle</h2><div class="card">${(d.chronicle || []).map(c => `<div class="chron k-${esc(c.kind)}"><h4><span>${esc(c.title)}</span><time>${ago(c.time)}</time></h4><p>${esc(c.text)}</p></div>`).join("")
-    || `<p class="hint" style="margin:0">The Chronicle is still blank. It fills itself as the peoples of Everwyn fight, steal, build feuds and slay great beasts.</p>`}</div>`;
+  const chron = d.chronicle || [];
+  h += `<h2 class="sec">The Chronicle</h2>`;
+  h += chron.length ? `<div class="card book">${bookHtml(chron, 3)}<button class="btn gold" data-lore="book" style="width:100%;margin-top:6px">Read the whole Chronicle</button></div>`
+    : `<div class="card"><p class="hint" style="margin:0">The Chronicle is still blank. It writes itself as the peoples of Everwyn fight, steal, feud, answer callings and slay great beasts.</p></div>`;
   if (canAll()) {
     h += `<h2 class="sec">Lore controls</h2><div class="card">
       <div class="mobrow"><span class="n">Lore keeper<span class="sub" style="display:block">Writes the Chronicle and moves feuds on its own</span></span><button class="btn small ${d.enabled ? "green" : ""}" data-lore="toggle" style="width:auto;padding:0 12px">${d.enabled ? "On" : "Off"}</button></div>
@@ -2300,6 +2395,7 @@ function renderLore() {
 $("#loreBox").addEventListener("click", async e => {
   const b = e.target.closest("[data-lore]"); if (!b || !loreData) return;
   const k = b.dataset.lore, opts = Object.entries(PEOPLES);
+  if (k === "book") { openBook(); return; }
   let ok = false;
   if (k === "toggle") ok = await action({ action: "lore_settings", enabled: !loreData.enabled });
   else if (k === "bcast") ok = await action({ action: "lore_settings", broadcast: !loreData.broadcast });
@@ -2509,7 +2605,7 @@ $("#loreBox").addEventListener("click", async e => {
   } else if (k === "clearused") ok = await action({ action: "story_clear_used" });
   else if (k === "summary") {
     const a = storyData.archive[+b.dataset.i];
-    await formDialog(a.title, `<pre class="summary-pre">${esc(a.summary)}</pre><div class="actions"><button type="button" class="btn gold" id="sumCopy">Copy</button><button type="button" class="btn" id="sumSave">Save as file</button></div>`, null, f => {
+    await formDialog(a.title, `<div class="book bookfull">${summaryHtml(a.summary)}</div><div class="actions"><button type="button" class="btn gold" id="sumCopy">Copy</button><button type="button" class="btn" id="sumSave">Save as file</button></div>`, null, f => {
       f.querySelector("#sumCopy").onclick = async () => { try { await navigator.clipboard.writeText(a.summary); toast("Copied"); } catch { toast("Couldn't copy. Press and hold the text instead."); } };
       f.querySelector("#sumSave").onclick = () => { const u = URL.createObjectURL(new Blob([a.summary], { type: "text/plain" })); const l = document.createElement("a"); l.href = u; l.download = a.title.replace(/[^\w ]+/g, "") + " summary.txt"; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
     });
@@ -2867,9 +2963,10 @@ function renderAdminBox() {
   }
   if (state.me?.role === "owner") {
     const acc = accountsData?.accounts || [];
-    h += `<h2 class="sec">Staff logins</h2><p class="hint">Give helpers their own password. <b>Moderators</b> can watch the map and players, check what people broke, placed or took, kick players, take them off the whitelist, and use creative and teleport only a few times a day (see Staff limits). Nothing else. <b>Admins</b> can do everything except manage logins. <b>Viewers</b> can only look.</p>
-      ${acc.map(a => `<div class="card prow" style="cursor:default"><div class="pmain"><div class="pname">${esc(a.name)} <span class="tag">${esc(ROLE_NAMES[a.role] || a.role)}</span></div><div class="sub">Added ${ago(a.created)}</div></div>
-        <button class="btn small" data-roleacc="${esc(a.name)}" data-role="${esc(a.role)}">Change</button><button class="btn small red" data-delacc="${esc(a.name)}">Remove</button></div>`).join("")}
+    h += `<h2 class="sec">Staff logins</h2><p class="hint">Give helpers their own password. <b>Moderators</b> can watch the map and players, check what people broke, placed or took, kick players, take them off the whitelist, and use creative and teleport only a few times a day (see Staff limits). Nothing else. <b>Admins</b> can do everything except manage logins. <b>Viewers</b> can only look. Only you can kill or smite players. <b>One person per login:</b> each login works on the first phone or browser that uses it; anyone else is refused (and you're told). Tap <b>New device</b> if they really changed phones.</p>
+      ${acc.map(a => `<div class="card prow" style="cursor:default"><div class="pmain"><div class="pname">${esc(a.name)} <span class="tag">${esc(ROLE_NAMES[a.role] || a.role)}</span></div><div class="sub">Added ${ago(a.created)} · ${a.locked ? "locked to one device" + (a.deviceSince ? " since " + new Date(a.deviceSince).toLocaleDateString() : "") : "not used yet"}</div>
+        ${a.blockedTries ? `<div class="sub" style="color:var(--red)">Tried on another device ${a.blockedTries}× (last ${ago(a.lastBlocked)}). Shared login?</div>` : ""}</div>
+        <button class="btn small" data-roleacc="${esc(a.name)}" data-role="${esc(a.role)}">Change</button>${a.locked ? `<button class="btn small" data-resetdev="${esc(a.name)}">New device</button>` : ""}<button class="btn small red" data-delacc="${esc(a.name)}">Remove</button></div>`).join("")}
       <div class="actions"><button class="btn green" id="addAcc" style="grid-column:1/-1">+ Add a login</button></div>`;
   }
   if (accountsData?.audit?.length) {
@@ -2881,7 +2978,14 @@ function renderAdminBox() {
   const add = $("#addAcc"); if (add) add.onclick = addLogin;
 }
 const ROLE_NAMES = { helper: "moderator", admin: "admin", viewer: "viewer" };
-const ROLE_OPTIONS = [["helper", "Moderator (watch, kick, unwhitelist, creative/teleport 2× a day)"], ["admin", "Admin (everything but logins)"], ["viewer", "Viewer (look only)"]];
+const ROLE_OPTIONS = [["helper", "Moderator (watch, kick, unwhitelist, creative/teleport 2× a day on themselves)"], ["admin", "Admin (everything but logins)"], ["viewer", "Viewer (look only)"]];
+document.addEventListener("click", async e => {
+  const r = e.target.closest("[data-resetdev]");
+  if (!r) return;
+  const n = r.dataset.resetdev;
+  const c = await choose(`Let ${n} log in on a new device?`, "Their old device stops working. The next device that logs in with this password becomes theirs.", [{ key: "y", label: "Yes, new device", cls: "gold" }]);
+  if (c && await action({ action: "account_reset_device", name: n })) loadAccounts();
+});
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-roleacc]");
   if (!b) return;
@@ -3090,7 +3194,7 @@ async function loadRestartStatus() {
     $("#singleJarStatus").textContent = "Uploading… keep this screen open.";
     $("#singleJarPick").disabled = true;
     try {
-      const res = await fetch("/api/mod-upload", {method:"POST", headers:{"X-Watch-Token":TOKEN,"X-Mod-Filename":file.name}, body:file});
+      const res = await fetch("/api/mod-upload", {method:"POST", headers:{"X-Watch-Token":TOKEN,"X-Watch-Device":DEVICE,"X-Mod-Filename":file.name}, body:file});
       const d = await res.json(); $("#singleJarStatus").textContent = d.message || d.error || "Upload failed";
       toast(res.ok ? "Mod uploaded; restart to activate" : (d.error || "Upload failed"));
     } catch (e) { $("#singleJarStatus").textContent = "Upload failed. Check connection."; }
@@ -3141,7 +3245,7 @@ async function uploadPack(file) {
   if (await choose("Install this modpack?", `${file.name} (${(file.size / 1048576).toFixed(1)} MB). Your current mods get backed up first. You'll restart the server from Bisect after.`, [{ key: "yes", label: "Install", cls: "green" }]) !== "yes") return;
   $("#packBox").querySelector(".card").innerHTML = `<div class="pname">Uploading…</div><div class="sub">Keep this screen open until it starts.</div>`;
   try {
-    const res = await fetch("/api/pack", { method: "POST", headers: { "X-Watch-Token": TOKEN, "Content-Type": "application/zip" }, body: file });
+    const res = await fetch("/api/pack", { method: "POST", headers: { "X-Watch-Token": TOKEN, "X-Watch-Device": DEVICE, "Content-Type": "application/zip" }, body: file });
     const d = await res.json();
     if (!res.ok) { toast(d.error || "Upload failed"); packStatus = { state: "failed", message: d.error || "Upload failed" }; renderPack(); return; }
     packStatus = d; renderPack(); setTimeout(loadPack, 1500);
@@ -5381,8 +5485,8 @@ $("#tiltBtn").addEventListener("click", () => { // top-down → angled → low
 
 /* ---------- boot ---------- */
 if (TOKEN) {
-  fetch("/api/ping", { headers: { "X-Watch-Token": TOKEN } })
-    .then(r => r.ok ? start() : logout(r.status === 401 ? "Saved token no longer works." : ""))
+  fetch("/api/ping", { headers: { "X-Watch-Token": TOKEN, "X-Watch-Device": DEVICE } })
+    .then(async r => r.ok ? start() : logout(r.status === 401 ? "Saved token no longer works." : r.status === 403 ? ((await r.json().catch(() => ({}))).error || "") : ""))
     .catch(() => start());
 }
 </script>
