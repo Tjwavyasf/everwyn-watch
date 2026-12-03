@@ -91,6 +91,12 @@ public class EverwynWatch implements DedicatedServerModInitializer {
 
         // Deaths
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            // The lore keeper hears about player kills and great beasts slain
+            if (s.lore != null && source.getAttacker() instanceof ServerPlayerEntity killer) {
+                if (entity instanceof ServerPlayerEntity victim) {
+                    if (victim != killer) safe("lore pvp", () -> s.lore.onPlayerKill(killer, victim));
+                } else if (Lore.isBoss(entity)) safe("lore boss", () -> s.lore.onBossKill(killer, entity));
+            }
             if (!(entity instanceof ServerPlayerEntity p)) return;
             String name = p.getGameProfile().getName();
             String msg;
@@ -161,8 +167,13 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             s.challenges = new Challenges(server, s.events, configDir.resolve("everwyn-watch-challenges.json"));
             s.ledger = new LedgerBridge(server);
             LedgerFix.bridge = s.ledger;
+            s.limits = new StaffLimits(s, configDir.resolve("everwyn-watch-staff-use.json"));
+            StaffLimits.instance = s.limits;
             s.suspicious = new Suspicious(server, config, s.ledger, configDir.resolve("everwyn-watch-alerts.json"));
             if (s.ledger.installed()) s.suspicious.start();
+            s.lore = new Lore(server, config, s.events, configDir.resolve("everwyn-watch-lore.json"));
+            s.lore.start();
+            s.suspicious.lore = s.lore;
             s.boards = new Leaderboards(server, cacheDir.resolve("stats-history.json"));
             s.snapshotter = new Snapshotter(server, config, s.markers, s.challenges);
             s.scheduler = new Scheduler(s, configDir.resolve("everwyn-watch-schedule.json"));
@@ -201,7 +212,9 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             web = null;
             if (s.challenges != null) s.challenges.shutdown();
             if (s.suspicious != null) s.suspicious.stop();
+            if (s.lore != null) s.lore.stop();
             LedgerFix.bridge = null;
+            StaffLimits.instance = null;
             s.trails.save();
             Notifier.send("server", config.serverName + " is shutting down", "The server is stopping (restart or shutdown).", "stop_sign");
             Discord.send("server", ":octagonal_sign: The server is shutting down.", null, null);

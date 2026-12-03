@@ -46,6 +46,8 @@ final class Suspicious {
     private final WatchConfig cfg;
     private final LedgerBridge ledger;
     private final Path file;
+    /** The lore keeper, told about each crime so feuds between peoples can grow. */
+    volatile Lore lore;
     private final Deque<JsonObject> alerts = new ArrayDeque<>();
     private long lastActionId;
     private long nextAlertId = 1;
@@ -249,6 +251,15 @@ final class Suspicious {
     private void push(JsonObject a) {
         String where = LedgerBridge.dimShort(a.get("dim").getAsString()) + " " + a.get("x").getAsInt() + " " + a.get("y").getAsInt() + " " + a.get("z").getAsInt();
         Notifier.send("suspicious", "Check this: " + a.get("who").getAsString(), a.get("text").getAsString() + " (near " + where + ")", "warning");
+        Lore l = lore;
+        if (l != null) {
+            try {
+                l.onCrime(a.get("kind").getAsString(), a.get("who").getAsString(), a.get("victim").getAsString(),
+                        a.get("dim").getAsString(), a.get("x").getAsInt(), a.get("y").getAsInt(), a.get("z").getAsInt());
+            } catch (Exception e) {
+                EverwynWatch.LOG.debug("Lore crime failed", e);
+            }
+        }
     }
 
     private static String nice(String id) {

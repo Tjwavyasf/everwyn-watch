@@ -105,6 +105,18 @@ public class WatchConfig {
     /** Pairs of players who share their things ("Name1+Name2"); no alerts between them. Same FTB team counts too. */
     public java.util.List<String> trustedPairs = new java.util.ArrayList<>();
 
+    /** Minecraft names of staff whose creative/spectator and teleport commands are limited per day. */
+    public java.util.List<String> limitedStaff = new java.util.ArrayList<>();
+    /** Times a day limited staff (and moderator logins in the app) may go into creative or spectator. */
+    public int staffCreativePerDay = 2;
+    /** Times a day limited staff (and moderator logins in the app) may teleport. */
+    public int staffTeleportPerDay = 2;
+
+    /** The lore keeper: feuds between the peoples, Border Wars, rivals and the Heart of Everwyn, written into the Chronicle. */
+    public boolean loreEnabled = true;
+    /** Announce Chronicle news in game chat (and Discord, if events are on there). */
+    public boolean loreBroadcast = true;
+
     /** Extra logins for helpers. Roles: admin, helper, viewer. Managed from the app. */
     public java.util.List<AccountEntry> accounts = new java.util.ArrayList<>();
 

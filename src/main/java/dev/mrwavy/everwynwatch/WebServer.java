@@ -300,9 +300,30 @@ public final class WebServer {
             case "/api/leaderboard" -> sendJson(ex, 200, onServer(s.boards::json, 20));
             case "/api/whitelist" -> {
                 if (!staff) { sendJson(ex, 403, error("Viewers can't view the whitelist")); return; }
-                JsonArray arr = new JsonArray();
-                for (String name : onServer(() -> s.server.getPlayerManager().getWhitelistedNames(), 5)) arr.add(name);
-                sendJson(ex, 200, arr.toString());
+                // name + when they were last on (online now, else when their player file was last saved)
+                sendJson(ex, 200, onServer(() -> {
+                    JsonArray arr = new JsonArray();
+                    java.nio.file.Path dataDir = s.server.getSavePath(net.minecraft.util.WorldSavePath.PLAYERDATA);
+                    for (String name : s.server.getPlayerManager().getWhitelistedNames()) {
+                        JsonObject o = new JsonObject();
+                        o.addProperty("name", name);
+                        if (s.server.getPlayerManager().getPlayer(name) != null) {
+                            o.addProperty("online", true);
+                            o.addProperty("lastSeen", System.currentTimeMillis());
+                        } else if (s.server.getUserCache() != null) {
+                            s.server.getUserCache().findByName(name).ifPresent(gp -> {
+                                try {
+                                    java.nio.file.Path f = dataDir.resolve(gp.getId() + ".dat");
+                                    if (java.nio.file.Files.exists(f)) o.addProperty("lastSeen", java.nio.file.Files.getLastModifiedTime(f).toMillis());
+                                } catch (Exception ignored) {
+                                    // unknown
+                                }
+                            });
+                        }
+                        arr.add(o);
+                    }
+                    return arr.toString();
+                }, 10));
             }
             case "/api/players" -> {
                 JsonArray arr = new JsonArray();
@@ -322,6 +343,16 @@ public final class WebServer {
                 String name = q.getOrDefault("player", "");
                 sendJson(ex, 200, onServer(() -> Inventories.get(s.server, name).toString(), 10));
             }
+            case "/api/stafflimits" -> {
+                if (!staff) { sendJson(ex, 403, error("Only staff can see this")); return; }
+                JsonObject o = s.limits.json();
+                if (me.role() == Accounts.Role.HELPER) {
+                    o.addProperty("creativeLeft", s.limits.left(me.name(), StaffLimits.Kind.CREATIVE));
+                    o.addProperty("teleportLeft", s.limits.left(me.name(), StaffLimits.Kind.TELEPORT));
+                }
+                sendJson(ex, 200, o.toString());
+            }
+            case "/api/lore" -> sendJson(ex, 200, s.lore == null ? "{\"chronicle\":[]}" : s.lore.json().toString());
             case "/api/alerts" -> {
                 if (!staff) { sendJson(ex, 403, error("Only staff can see alerts")); return; }
                 sendJson(ex, 200, s.suspicious == null ? "{\"alerts\":[]}" : s.suspicious.json().toString());
@@ -425,6 +456,14 @@ public final class WebServer {
                 if (!Accounts.allowed(me.role(), action)) {
                     sendJson(ex, 403, error("Your login (" + me.role().name().toLowerCase() + ") can't do that"));
                     return;
+                }
+                if (me.role() == Accounts.Role.HELPER && s.limits != null) {
+                    String over = s.limits.checkApp(me.name(), req);
+                    if (over != null) {
+                        s.accounts.record(me, action, "tried to use it again but has none left today");
+                        sendJson(ex, 403, error(over));
+                        return;
+                    }
                 }
                 String msg = onServer(() -> AdminActions.run(s, me.name(), req), 8);
                 s.accounts.record(me, action, msg.startsWith("TOKEN:") ? "Created login " + req.get("name").getAsString() : msg);

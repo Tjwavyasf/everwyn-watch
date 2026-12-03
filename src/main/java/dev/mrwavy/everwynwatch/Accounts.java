@@ -28,11 +28,11 @@ final class Accounts {
     record Account(String name, Role role) {}
 
     /**
-     * What a moderator ("helper" in the config) may do: watch the map and players, check Ledger, kick and unwhitelist.
-     * No gamemode, teleport, give, heal, inventory edits or anything else. Admins and the owner may do everything
+     * What a moderator ("helper" in the config) may do: watch the map and players, check Ledger, kick and unwhitelist,
+     * plus creative/spectator and teleporting a few times a day (counted by StaffLimits). No give, heal, inventory edits or anything else. Admins and the owner may do everything
      * (except managing logins: owner only).
      */
-    static final Set<String> HELPER_ACTIONS = Set.of("kick", "unwhitelist");
+    static final Set<String> HELPER_ACTIONS = Set.of("kick", "unwhitelist", "gamemode", "tp_to_player", "tp_coords", "to_spawn");
     static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "account_role", "admin_name", "pack_undo");
 
     private final WatchConfig cfg;

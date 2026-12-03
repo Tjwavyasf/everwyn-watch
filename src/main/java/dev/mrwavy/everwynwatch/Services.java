@@ -21,6 +21,8 @@ final class Services {
     RestartController restart;
     LedgerBridge ledger;
     Suspicious suspicious;
+    StaffLimits limits;
+    Lore lore;
     CrashReports crashes;
     final SchematicPlacer schematics = new SchematicPlacer();
 }

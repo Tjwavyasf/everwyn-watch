@@ -388,7 +388,37 @@ nav button.badge::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
 .tag.lv2{background:rgba(224,86,111,.2);color:#ffb3c1;box-shadow:inset 0 0 0 1px rgba(224,86,111,.6)}
 .tag.lv1{background:rgba(227,184,102,.18);color:var(--gold2)}
 .tag.bad{background:rgba(224,86,111,.2);color:#ffb3c1}
+.wllegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-bottom:8px}
+.wllegend i,.mobrow .n > i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.wl-green{color:#7be495} .wl-yellow{color:#f3d36b} .wl-red{color:#ff8a9c}
+i.wl-green{background:#5fd38a;box-shadow:0 0 6px #5fd38a} i.wl-yellow{background:#f3c640;box-shadow:0 0 6px #f3c640} i.wl-red{background:#e0566f;box-shadow:0 0 6px #e0566f}
+.mobrow .n.wl-green,.mobrow .n.wl-yellow,.mobrow .n.wl-red{font-weight:700;white-space:normal}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}
+.i-lore{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0zM1 2v4h2l1 1V3L3 2zm6 0H5L4 3v4l1-1h2z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 1h3l1 1 1-1h3v6H5L4 8 3 7H0zM1 2v4h2l1 1V3L3 2zm6 0H5L4 3v4l1-1h2z'/%3E%3C/svg%3E")}
+/* Lore tab */
+.lore-hero{text-align:center;padding:18px 14px}
+.lore-hero h2{font-family:var(--f-title);color:var(--gold2);font-size:20px;margin:0 0 4px;letter-spacing:.04em}
+.heartbar{height:14px;border-radius:7px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;margin:10px 0 6px}
+.heartbar i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#9e1c3a,#e3b866 55%,#f7dc95);box-shadow:0 0 12px rgba(227,184,102,.5)}
+.warbanner{border:1px solid var(--crimson);background:linear-gradient(180deg,rgba(158,28,58,.35),rgba(92,15,34,.25));text-align:center}
+.warbanner h3{font-family:var(--f-title);color:#ffd7a0;margin:0 0 4px;font-size:18px}
+.warscore{font-family:var(--f-head);font-size:22px;color:var(--gold2);margin:4px 0}
+.feud{padding:9px 0;border-bottom:1px solid var(--line)}
+.feud:last-child{border-bottom:0}
+.feud .fn{display:flex;justify-content:space-between;gap:8px;font-family:var(--f-head);font-size:13px;letter-spacing:.04em}
+.feud .fbar{height:8px;border-radius:4px;background:rgba(255,255,255,.06);margin-top:6px;overflow:hidden;display:flex}
+.feud .fbar i{display:block;height:100%}
+.fstate{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.fstate.tense{color:#e3b866} .fstate.hostile{color:#ef7448} .fstate.war{color:#e0566f;font-weight:700}
+.pp-VALEDORN{color:#e7a85a} .pp-AELORIA{color:#a083ee} .pp-BRIDGEBORN{color:#4fb0e6} .pp-UNDERKIN{color:#ef7448}
+.chron{padding:11px 0;border-bottom:1px solid var(--line)}
+.chron:last-child{border-bottom:0}
+.chron h4{margin:0;font-family:var(--f-head);font-size:14px;color:var(--gold2);letter-spacing:.04em;display:flex;justify-content:space-between;gap:8px}
+.chron h4 time{font-family:var(--f-body);font-size:12px;color:var(--muted);letter-spacing:0;flex:none}
+.chron p{margin:3px 0 0;font-style:italic;color:#ddd3c3}
+.chron.k-war h4{color:#ff9fae} .chron.k-heart h4{color:#9fe0d8} .chron.k-hero h4{color:#ffe08a} .chron.k-owner h4{color:var(--gold)}
+.peoples{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;font-size:12px;text-align:center}
+.peoples b{display:block;font-family:var(--f-head);font-size:16px}
 </style>
 </head>
 <body>
@@ -509,6 +539,7 @@ nav button.badge::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
         <div class="actions" id="schedAdd"></div>
         <h2 class="sec">Worlds</h2>
         <div id="worldList"></div>
+        <div id="staffBox"></div>
         <h2 class="sec">Whitelist</h2>
         <div id="whitelistBox" class="card sub">Loading…</div>
         <h2 class="sec">Banned players</h2>
@@ -517,6 +548,10 @@ nav button.badge::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
         <h2 class="sec">This login</h2>
         <div class="card banner" id="meCard"></div>
       </div>
+    </section>
+
+    <section class="view hidden" id="view-lore">
+      <div class="wrap" id="loreBox"><div class="card sub">Opening the Chronicle…</div></div>
     </section>
 
     <section class="view hidden" id="view-feed">
@@ -535,6 +570,7 @@ nav button.badge::after{content:"";position:absolute;top:6px;left:calc(50% + 8px
     <button data-view="players"><span class="ico i-ppl"></span>Players</button>
     <button data-view="deaths"><span class="ico i-skull"></span>Deaths</button>
     <button data-view="server"><span class="ico i-server"></span>Server</button>
+    <button data-view="lore"><span class="ico i-lore"></span>Lore</button>
     <button data-view="feed"><span class="ico i-feed"></span>Feed</button>
   </nav>
 </div>
@@ -695,7 +731,8 @@ function showView(v) {
   if (v === "map") { resizeMap(); pollMobsOnce(); }
   if (v === "deaths") loadDeaths();
   if (v === "players") loadBoard();
-  if (v === "server") { loadAlerts(); lastPub = state?.publicLeaderboard; loadPerf(); loadAccounts(); renderServerTab(); loadPack(); loadRestartStatus(); loadCrashes(); renderLadderBox(); }
+  if (v === "lore") loadLore();
+  if (v === "server") { loadAlerts(); loadStaffLimits(); lastPub = state?.publicLeaderboard; loadPerf(); loadAccounts(); renderServerTab(); loadPack(); loadRestartStatus(); loadCrashes(); renderLadderBox(); }
 }
 $("#tipClose").addEventListener("click", () => { store.set("ew_tip", "1"); $("#installTip").classList.add("hidden"); });
 
@@ -2127,6 +2164,134 @@ $("#sheet").addEventListener("click", e => {
   if (cha && CH) openLedger(CH.dim, CH.x, CH.y, CH.z, null, 5);
 });
 
+/* ---------- staff limits: creative / teleport a few times a day ---------- */
+let staffData = null;
+async function loadStaffLimits() {
+  if (!isStaff()) { $("#staffBox").innerHTML = ""; return; }
+  try { const r = await api("/api/stafflimits"); staffData = r.ok ? await r.json() : null; } catch (e) { staffData = null; }
+  renderStaffLimits();
+}
+function renderStaffLimits() {
+  const box = $("#staffBox"), d = staffData;
+  if (!box || !d) { if (box) box.innerHTML = ""; return; }
+  let h = `<h2 class="sec">Staff limits</h2>`;
+  if (state.me?.role === "helper") {
+    h += `<div class="card"><div class="stats"><div class="stat"><div class="l">Creative left today</div><div class="v">${d.creativeLeft} of ${d.creativePerDay}</div></div>
+      <div class="stat"><div class="l">Teleports left today</div><div class="v">${d.teleportLeft} of ${d.teleportPerDay}</div></div></div>
+      <p class="hint">Resets at midnight. Switching back to survival is free.</p></div>`;
+  } else if (canAll()) {
+    const today = d.today || {};
+    h += `<div class="card"><p class="hint" style="margin-top:0">Staff on this list can go into creative (or spectator) and teleport only a few times a day, in game (/gamemode, F3+F4, /tp) and with moderator logins in the app. Every use shows in the activity log below. Resets at midnight.</p>
+      <div class="stats"><div class="field"><label>Creative per day</label><input type="number" id="slCreative" min="0" max="50" value="${d.creativePerDay}"></div>
+      <div class="field"><label>Teleports per day</label><input type="number" id="slTeleport" min="0" max="50" value="${d.teleportPerDay}"></div></div>
+      ${(d.staff || []).map(n => { const u = today[n.toLowerCase()] || { creative: 0, teleport: 0 };
+        return `<div class="mobrow"><span class="n"><b>${esc(n)}</b><span class="sub" style="display:block">Today: creative ${u.creative}/${d.creativePerDay} · teleport ${u.teleport}/${d.teleportPerDay}</span></span><button class="btn small red" data-slrm="${esc(n)}" style="width:auto;padding:0 10px">Remove</button></div>`; }).join("") || `<div class="sub">Nobody on the list yet.</div>`}
+      <div class="actions"><button class="btn green" id="slAdd" style="grid-column:1/-1">+ Add a staff member</button></div>
+      <p class="hint">App logins set to <b>Moderator</b> are limited the same way automatically (use their Minecraft name as the login name to share one count).</p></div>`;
+  } else { box.innerHTML = ""; return; }
+  box.innerHTML = h;
+}
+$("#staffBox").addEventListener("change", e => {
+  const id = e.target.id; if (id !== "slCreative" && id !== "slTeleport") return;
+  const n = Math.round(+e.target.value); if (!(n >= 0 && n <= 50)) { toast("Pick a number from 0 to 50"); return; }
+  action({ action: "staff_limit_settings", [id === "slCreative" ? "creative" : "teleport"]: n }).then(loadStaffLimits);
+});
+$("#staffBox").addEventListener("click", async e => {
+  if (e.target.id === "slAdd") {
+    const v = await ask("Limit a staff member", [{ name: "name", label: "Their Minecraft name", placeholder: "Name" }], "Add");
+    if (v?.name && await action({ action: "staff_limit_add", name: v.name.trim() })) loadStaffLimits();
+  }
+  const rm = e.target.closest("[data-slrm]");
+  if (rm && await action({ action: "staff_limit_remove", name: rm.dataset.slrm })) loadStaffLimits();
+});
+
+
+/* ---------- lore: the Chronicle ---------- */
+const PEOPLES = { VALEDORN: "Valedorn", AELORIA: "Aeloria", BRIDGEBORN: "Bridgeborn", UNDERKIN: "Underkin" };
+const PEOPLE_COLOR = { VALEDORN: "#e7a85a", AELORIA: "#a083ee", BRIDGEBORN: "#4fb0e6", UNDERKIN: "#ef7448" };
+let loreData = null;
+async function loadLore() {
+  try { loreData = await (await api("/api/lore")).json(); renderLore(); }
+  catch (e) { if (e.message !== "auth") $("#loreBox").innerHTML = `<div class="card sub">Couldn't open the Chronicle.</div>`; }
+}
+function heartWords(h) {
+  if (h >= 80) return "Blazing with light";
+  if (h >= 60) return "Steady";
+  if (h >= 40) return "Dimming";
+  if (h >= 20) return "Cracked and weak";
+  if (h >= 5) return "Dying";
+  return "Nearly gone out";
+}
+function feudState(v, atWar) {
+  if (atWar) return ["war", "At war"];
+  if (v >= 60) return ["hostile", "Hostile"];
+  if (v >= 30) return ["tense", "Tense"];
+  return ["", "Calm"];
+}
+function renderLore() {
+  const d = loreData, box = $("#loreBox");
+  if (!d) return;
+  const pp = k => `<span class="pp-${k}">${PEOPLES[k] || k}</span>`;
+  let h = "";
+  if (d.enabled === false) h += `<div class="note">The lore keeper is switched off. Nothing new will be written until an admin turns it back on.</div>`;
+  const heart = d.heart ?? 60, m = d.members || {};
+  h += `<div class="card lore-hero"><h2>The Heart of Everwyn</h2><div class="sub">${heartWords(heart)} · ${Math.round(heart)}%</div>
+    <div class="heartbar"><i style="width:${Math.max(2, Math.min(100, heart))}%"></i></div>
+    <p class="hint" style="margin:6px 0 0">Bloodshed and crime weaken the Heart. Slaying great beasts and long stretches of peace make it stronger.</p>
+    <div class="peoples">${Object.keys(PEOPLES).map(k => `<div>${pp(k)}<b class="pp-${k}">${m[k] || 0}</b></div>`).join("")}</div></div>`;
+  const w = d.war;
+  if (w) {
+    const left = Math.max(0, Math.round((w.end - Date.now()) / 60000));
+    h += `<div class="card warbanner"><h3>Border War</h3><div>${pp(w.a)} against ${pp(w.b)}</div>
+      <div class="warscore">${w.scoreA} : ${w.scoreB}</div><div class="sub">${left} minute${left === 1 ? "" : "s"} left · every kill between them counts</div></div>`;
+  }
+  h += `<h2 class="sec">Feuds between the peoples</h2><div class="card">${(d.feuds || []).map(f => {
+    const atWar = w && ((w.a === f.a && w.b === f.b) || (w.a === f.b && w.b === f.a));
+    const [cls, word] = feudState(f.value, atWar);
+    return `<div class="feud"><div class="fn"><span>${pp(f.a)} &amp; ${pp(f.b)}</span><span class="fstate ${cls}">${word}</span></div>
+      <div class="fbar"><i style="width:${f.value / 2}%;background:${PEOPLE_COLOR[f.a]}"></i><i style="width:${f.value / 2}%;background:${PEOPLE_COLOR[f.b]}"></i></div></div>`;
+  }).join("")}<p class="hint">Killing, stealing from or griefing someone of another people makes the feud grow. At the top it turns into a one-hour Border War. Feuds cool down a little every hour.</p></div>`;
+  if ((d.rivals || []).length) {
+    h += `<h2 class="sec">Rivals</h2><div class="card">${d.rivals.map(r => `<div class="mobrow"><span class="n"><b>${esc(r.a)}</b> vs <b>${esc(r.b)}</b><span class="sub" style="display:block">Last fight ${ago(r.last)}</span></span><span class="val">${r.ka} : ${r.kb}</span></div>`).join("")}</div>`;
+  }
+  h += `<h2 class="sec">The Chronicle</h2><div class="card">${(d.chronicle || []).map(c => `<div class="chron k-${esc(c.kind)}"><h4><span>${esc(c.title)}</span><time>${ago(c.time)}</time></h4><p>${esc(c.text)}</p></div>`).join("")
+    || `<p class="hint" style="margin:0">The Chronicle is still blank. It fills itself as the peoples of Everwyn fight, steal, build feuds and slay great beasts.</p>`}</div>`;
+  if (canAll()) {
+    h += `<h2 class="sec">Lore controls</h2><div class="card">
+      <div class="mobrow"><span class="n">Lore keeper<span class="sub" style="display:block">Writes the Chronicle and moves feuds on its own</span></span><button class="btn small ${d.enabled ? "green" : ""}" data-lore="toggle" style="width:auto;padding:0 12px">${d.enabled ? "On" : "Off"}</button></div>
+      <div class="mobrow"><span class="n">Announce in game<span class="sub" style="display:block">News shows in chat (and Discord if events are on)</span></span><button class="btn small ${d.broadcast ? "green" : ""}" data-lore="bcast" style="width:auto;padding:0 12px">${d.broadcast ? "On" : "Off"}</button></div>
+      <div class="actions">
+        <button class="btn gold" data-lore="post" style="grid-column:1/-1">Write a Chronicle entry</button>
+        ${w ? `<button class="btn red" data-lore="endwar" style="grid-column:1/-1">End the war now</button>` : `<button class="btn red" data-lore="war">Declare a war</button>`}
+        <button class="btn" data-lore="calm">Calm all feuds</button>
+        <button class="btn" data-lore="heart" style="grid-column:1/-1">Set the Heart's strength</button>
+      </div></div>`;
+  }
+  box.innerHTML = h;
+}
+$("#loreBox").addEventListener("click", async e => {
+  const b = e.target.closest("[data-lore]"); if (!b || !loreData) return;
+  const k = b.dataset.lore, opts = Object.entries(PEOPLES);
+  let ok = false;
+  if (k === "toggle") ok = await action({ action: "lore_settings", enabled: !loreData.enabled });
+  else if (k === "bcast") ok = await action({ action: "lore_settings", broadcast: !loreData.broadcast });
+  else if (k === "post") {
+    const v = await ask("Write in the Chronicle", [{ name: "title", label: "Title", placeholder: "The Iron Crown speaks" }, { name: "text", label: "What happened", placeholder: "Tell the story…" },
+      { name: "broadcast", label: "Announce it", type: "select", options: [["1", "Yes, announce in game"], ["0", "No, just write it down"]], value: "1" }], "Write it");
+    if (v) ok = await action({ action: "lore_post", title: v.title || "", text: v.text || "", broadcast: v.broadcast === "1" });
+  } else if (k === "war") {
+    const v = await ask("Declare a Border War", [{ name: "a", label: "First people", type: "select", options: opts, value: "VALEDORN" }, { name: "b", label: "Second people", type: "select", options: opts, value: "AELORIA" }], "Declare war", true);
+    if (v) ok = await action({ action: "lore_war", a: v.a, b: v.b });
+  } else if (k === "endwar") ok = await action({ action: "lore_end_war" });
+  else if (k === "calm") ok = await action({ action: "lore_calm" });
+  else if (k === "heart") {
+    const v = await ask("The Heart of Everwyn", [{ name: "value", label: "Strength (0 to 100)", type: "number", min: 0, max: 100, value: Math.round(loreData.heart) }], "Set");
+    if (v) ok = await action({ action: "lore_heart", value: v.value });
+  }
+  if (ok) loadLore();
+});
+setInterval(() => { if (running && currentView === "lore" && !document.hidden) loadLore(); }, 30000);
+
 /* ---------- movement trails ---------- */
 let trail = null;
 async function pickTrail(name) {
@@ -2363,8 +2528,16 @@ async function refreshWhitelist() {
   try {
     const res = await api("/api/whitelist");
     if (!res.ok) throw Error("Whitelist unavailable");
-    const names = await res.json();
-    el.innerHTML = names.length ? names.map(name => `<div class="mobrow"><span class="n">${esc(name)}</span><button class="btn small red" data-unwhite="${esc(name)}" style="width:auto;padding:0 10px">Unwhitelist</button></div>`).join("")
+    // green: on in the last 10 days, yellow: 11-15 days, red: 16+ days (time to make room)
+    const list = (await res.json()).map(p => typeof p === "string" ? { name: p } : p);
+    const days = p => p.lastSeen ? Math.floor((Date.now() - p.lastSeen) / 86400000) : null;
+    const col = d => d == null ? "red" : d <= 10 ? "green" : d <= 15 ? "yellow" : "red";
+    list.sort((a, b) => (a.lastSeen || 0) - (b.lastSeen || 0)); // longest gone first
+    const red = list.filter(p => col(days(p)) === "red").length;
+    el.innerHTML = list.length ? `<div class="wllegend"><span><i class="wl-green"></i>On in the last 10 days</span><span><i class="wl-yellow"></i>11–15 days</span><span><i class="wl-red"></i>16+ days: time to remove</span></div>
+      ${red ? `<div class="note warn">${red} player${red === 1 ? " hasn't" : "s haven't"} been on in 16 days or more.</div>` : ""}` +
+      list.map(p => { const d = days(p), c = col(d);
+        return `<div class="mobrow"><span class="n wl-${c}"><i class="wl-${c}"></i>${esc(p.name)}<span class="sub" style="display:block;margin-left:16px">${p.online ? "Online now" : d == null ? "Never seen (or no player file)" : d === 0 ? "On today" : `Last on ${d} day${d === 1 ? "" : "s"} ago`}</span></span><button class="btn small red" data-unwhite="${esc(p.name)}" style="width:auto;padding:0 10px">Unwhitelist</button></div>`; }).join("")
       : `<span class="sub">No whitelisted players.</span>`;
   } catch (e) { el.textContent = "Couldn't load whitelist."; }
 }
@@ -2468,7 +2641,7 @@ function renderAdminBox() {
   }
   if (state.me?.role === "owner") {
     const acc = accountsData?.accounts || [];
-    h += `<h2 class="sec">Staff logins</h2><p class="hint">Give helpers their own password. <b>Moderators</b> can watch the map and players, check what people broke, placed or took, kick players and take them off the whitelist. Nothing else (no creative, no teleporting). <b>Admins</b> can do everything except manage logins. <b>Viewers</b> can only look.</p>
+    h += `<h2 class="sec">Staff logins</h2><p class="hint">Give helpers their own password. <b>Moderators</b> can watch the map and players, check what people broke, placed or took, kick players, take them off the whitelist, and use creative and teleport only a few times a day (see Staff limits). Nothing else. <b>Admins</b> can do everything except manage logins. <b>Viewers</b> can only look.</p>
       ${acc.map(a => `<div class="card prow" style="cursor:default"><div class="pmain"><div class="pname">${esc(a.name)} <span class="tag">${esc(ROLE_NAMES[a.role] || a.role)}</span></div><div class="sub">Added ${ago(a.created)}</div></div>
         <button class="btn small" data-roleacc="${esc(a.name)}" data-role="${esc(a.role)}">Change</button><button class="btn small red" data-delacc="${esc(a.name)}">Remove</button></div>`).join("")}
       <div class="actions"><button class="btn green" id="addAcc" style="grid-column:1/-1">+ Add a login</button></div>`;
@@ -2482,7 +2655,7 @@ function renderAdminBox() {
   const add = $("#addAcc"); if (add) add.onclick = addLogin;
 }
 const ROLE_NAMES = { helper: "moderator", admin: "admin", viewer: "viewer" };
-const ROLE_OPTIONS = [["helper", "Moderator (watch, kick, unwhitelist)"], ["admin", "Admin (everything but logins)"], ["viewer", "Viewer (look only)"]];
+const ROLE_OPTIONS = [["helper", "Moderator (watch, kick, unwhitelist, creative/teleport 2× a day)"], ["admin", "Admin (everything but logins)"], ["viewer", "Viewer (look only)"]];
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-roleacc]");
   if (!b) return;

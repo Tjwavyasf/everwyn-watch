@@ -37,6 +37,25 @@ final class AdminActions {
                 yield "TOKEN:" + token;
             }
             case "account_remove" -> s.accounts.remove(str(req, "name"));
+            case "staff_limit_add" -> s.limits.addStaff(str(req, "name").trim());
+            case "staff_limit_remove" -> s.limits.removeStaff(str(req, "name").trim());
+            case "staff_limit_settings" -> {
+                if (req.has("creative")) s.cfg.staffCreativePerDay = Math.max(0, Math.min(50, req.get("creative").getAsInt()));
+                if (req.has("teleport")) s.cfg.staffTeleportPerDay = Math.max(0, Math.min(50, req.get("teleport").getAsInt()));
+                s.cfg.save();
+                yield "Staff can now use creative " + s.cfg.staffCreativePerDay + " and teleport " + s.cfg.staffTeleportPerDay + " times a day";
+            }
+            case "lore_post" -> s.lore.post(str(req, "title"), str(req, "text"), req.has("broadcast") && req.get("broadcast").getAsBoolean());
+            case "lore_war" -> s.lore.declareWar(str(req, "a"), str(req, "b"));
+            case "lore_end_war" -> s.lore.endWarNow();
+            case "lore_heart" -> s.lore.setHeart(num(req, "value"));
+            case "lore_calm" -> s.lore.calmAll();
+            case "lore_settings" -> {
+                if (req.has("enabled")) s.cfg.loreEnabled = req.get("enabled").getAsBoolean();
+                if (req.has("broadcast")) s.cfg.loreBroadcast = req.get("broadcast").getAsBoolean();
+                s.cfg.save();
+                yield "Lore settings saved";
+            }
             case "alert_trust" -> s.suspicious.trust(str(req, "a"), str(req, "b"));
             case "alert_untrust" -> s.suspicious.untrust(str(req, "pair"));
             case "alerts_clear" -> s.suspicious.clear();

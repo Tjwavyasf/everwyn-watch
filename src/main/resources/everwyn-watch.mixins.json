@@ -3,6 +3,11 @@
   "minVersion": "0.8",
   "package": "dev.mrwavy.everwynwatch.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["LedgerQueueMixin"],
-  "injectors": { "defaultRequire": 0 }
+  "mixins": [
+    "LedgerQueueMixin",
+    "CommandLimitMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
 }
