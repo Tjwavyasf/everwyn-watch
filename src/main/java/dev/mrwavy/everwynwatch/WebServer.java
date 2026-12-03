@@ -33,7 +33,8 @@ public final class WebServer {
             "/icon-192.png", "icon-192.png",
             "/icon-512.png", "icon-512.png",
             "/apple-touch-icon.png", "apple-touch-icon.png",
-            "/logo.png", "logo.png");
+            "/logo.png", "logo.png",
+            "/hero.webp", "hero.webp");
 
     private final Services s;
     private final Map<String, int[]> failures = new ConcurrentHashMap<>(); // ip -> {count, windowStartSeconds}
@@ -477,6 +478,7 @@ public final class WebServer {
             byte[] data = in.readAllBytes();
             String type = file.endsWith(".html") ? "text/html; charset=utf-8"
                     : file.endsWith(".png") ? "image/png"
+                    : file.endsWith(".webp") ? "image/webp"
                     : file.endsWith(".webmanifest") ? "application/manifest+json"
                     : "application/octet-stream";
             send(ex, 200, type, data);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0c110d">
+<meta name="theme-color" content="#07060b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Everwyn">
@@ -12,7 +12,7 @@
 <link rel="icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@500;600;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
 <title>Everwyn App</title>
 <style>
 :root{
@@ -280,6 +280,104 @@ input.bfield,.field input,select,textarea{border-radius:4px}
 .login-box img.ew-logo{width:100%;max-width:340px;height:auto;box-shadow:none;border-radius:0;image-rendering:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .hdr-logo{height:38px;width:auto;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 header{gap:8px} header .pill:first-of-type{margin-left:auto}
+/* ===== Everwyn website theme (matches everwynsmp.online): night, plum and gold ===== */
+:root{
+  --night:#07060b; --night2:#0e0b15; --plum:#1a1224; --gold:#e3b866; --gold2:#f7dc95; --gold3:#a8732a; --gold-d:#a8732a;
+  --crimson:#9e1c3a; --wine:#5c0f22; --teal:#3fc6c0; --text:#e9e1d3; --muted:#a99fb3; --red:#e0566f; --grass:#e3b866; --grass-d:#a8732a;
+  --bg:#07060b; --panel:#120d1a; --panel2:#1b1426; --line:rgba(227,184,102,.22);
+  --f-title:'Cinzel Decorative','Cinzel',Georgia,serif; --f-head:'Cinzel',Georgia,serif; --f-body:'Alegreya Sans','Segoe UI',Arial,sans-serif;
+  --pix:var(--f-head); --mc:'Silkscreen',ui-monospace,monospace;
+  --gbtn:linear-gradient(180deg,#fbe6a6,#e8bd62 45%,#c18a34);
+  --frame:0 0 0 1px var(--line),0 0 0 3px rgba(7,6,11,.7),0 10px 30px rgba(0,0,0,.45);
+}
+html,body{font:16px/1.45 var(--f-body);background:var(--night)}
+body{background:radial-gradient(ellipse at 50% -20%,#2a1a3a 0%,#120c1c 40%,var(--night) 75%) fixed,var(--night)}
+/* Minecraft pixel text stays only where it belongs: inside item slots and passwords */
+.slot .ab,.slot .ct,.slot .in,.mctrs,.tokenbox,.mobrow .mct{font-family:var(--mc)!important;letter-spacing:0;text-transform:none}
+/* small labels: Cinzel caps like the website */
+.pill,.chip,.tag,.stat .l,.field label,.empty,.ev time,.map-info,.map-hint,.map-modes button,.followbar,.followbar button,.cutbar,.rank,.val,.days label,.mcname,.map-top select{
+  font-family:var(--f-head);letter-spacing:.08em}
+.chip,.tag,.stat .l,.field label,.map-modes button,.followbar button{text-transform:uppercase}
+.tag{font-size:10px;font-weight:600;background:rgba(227,184,102,.1);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--line);border-radius:3px}
+.sub,.hint,.note,.ev .t,.say input,.bfield,.field input,.field select{font-family:var(--f-body)}
+.pname,.sheet-head .pname{font-family:var(--f-head);font-weight:700;letter-spacing:.03em;color:#fff3d6}
+/* header like the website nav */
+header{background:rgba(9,7,14,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 1px 0 var(--line),0 8px 24px rgba(0,0,0,.4);border:0}
+header::after{display:none}
+.ew-title,#title{background:linear-gradient(180deg,#fff3d6 0%,var(--gold2) 40%,var(--gold) 100%);-webkit-background-clip:text;background-clip:text;color:transparent!important;font-family:var(--f-title)!important;letter-spacing:.04em}
+.pill{background:rgba(227,184,102,.08);box-shadow:inset 0 0 0 1px var(--line);border-radius:4px;font-size:11px;font-weight:600}
+.pill .dot{border-radius:50%;background:#5fd38a;box-shadow:0 0 8px #5fd38a}
+/* bottom tabs */
+nav{background:rgba(9,7,14,.95);box-shadow:0 -1px 0 var(--line),0 -8px 24px rgba(0,0,0,.4);border:0}
+nav button{font-family:var(--f-head);font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-size:9.5px;color:#9d93a8}
+nav button.on{color:var(--gold2)} nav button.on .ico{background:var(--gold)}
+nav .ico{background:#5c5168}
+/* buttons */
+.btn{font-family:var(--f-head);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:12px;color:var(--gold2);
+  background:linear-gradient(180deg,rgba(34,25,46,.95),rgba(16,12,22,.95));border-radius:5px;
+  box-shadow:inset 0 0 0 1px rgba(227,184,102,.45),inset 0 1px 0 rgba(255,255,255,.06),0 0 0 2px rgba(7,6,11,.9)}
+.btn:active{transform:translateY(1px);box-shadow:inset 0 0 0 1px rgba(227,184,102,.45),0 0 0 2px rgba(7,6,11,.9)}
+.btn.green{background:var(--gbtn);color:#3a2208;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 0 1px #5b3a0f,0 0 0 2px rgba(20,12,4,.9),0 0 0 3px rgba(227,184,102,.45)}
+.btn.gold{background:linear-gradient(180deg,rgba(74,52,24,.9),rgba(36,24,12,.95));color:var(--gold2);box-shadow:inset 0 0 0 1px var(--gold),inset 0 1px 0 rgba(255,255,255,.12),0 0 0 2px rgba(7,6,11,.9),0 0 12px rgba(227,184,102,.18)}
+.btn.red{background:linear-gradient(180deg,#b8304f,#7a1530);color:#ffe9ee;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px #3d0714,0 0 0 2px rgba(7,6,11,.9),0 0 0 3px rgba(224,86,111,.35)}
+.btn.small{font-size:11px}
+.iconbtn{background:rgba(27,20,38,.9);box-shadow:inset 0 0 0 1px var(--line),0 0 0 2px rgba(7,6,11,.9);border-radius:5px}
+.iconbtn .ico{background:var(--gold2)}
+/* cards = the website's framed panels */
+.card{background:linear-gradient(180deg,rgba(22,16,30,.94),rgba(10,8,15,.96));box-shadow:var(--frame);border-radius:6px}
+.card::before{display:none}
+.stat{background:rgba(227,184,102,.05);box-shadow:inset 0 0 0 1px rgba(227,184,102,.14);border-radius:4px}
+.stat .l{color:var(--gold);font-size:9.5px;font-weight:600}
+.note{background:rgba(27,20,38,.8);border-radius:4px}
+.note.warn{box-shadow:inset 3px 0 0 var(--gold)} .note.ok{box-shadow:inset 3px 0 0 #5fd38a} .note.bad{box-shadow:inset 3px 0 0 var(--red)}
+/* section headings = the website's "kicker" */
+h2.sec{font:600 11.5px/1 var(--f-head);letter-spacing:.3em;text-transform:uppercase;color:var(--gold);margin:22px 2px 12px;display:flex;align-items:center;gap:12px}
+h2.sec::before{content:"";width:28px;height:1px;background:currentColor;flex:none}
+h2.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent);opacity:1}
+/* chips and map controls */
+.chip{background:rgba(18,13,26,.92);box-shadow:inset 0 0 0 1px var(--line),0 0 0 2px rgba(7,6,11,.85);border-radius:4px;color:#d9cfbf;font-size:10.5px;font-weight:600}
+.chip.on,.map-modes button.on,.followbar button.on{background:var(--gbtn);color:#3a2208}
+.map-modes,.followbar,.cutbar,.map-info,.map-top select{box-shadow:0 0 0 1px var(--line),0 0 0 3px rgba(7,6,11,.85)!important;border-radius:5px}
+.map-modes button,.followbar button,.cutbar button,.map-top select{background:rgba(18,13,26,.94)}
+.followbar,.cutbar,.map-info,.map-hint,.map-status{background:rgba(12,9,18,.92)}
+.followbar .fname{color:var(--gold2)} .map-info b,.cutbar b{color:var(--gold2)}
+/* inputs */
+.say input,.field input,.field select,.bfield,select,textarea{background:rgba(7,6,11,.85);box-shadow:inset 0 0 0 1px var(--line);border-radius:5px;color:var(--text)}
+.say input:focus,.field input:focus,.bfield:focus{outline:none;box-shadow:inset 0 0 0 1px var(--gold),0 0 0 3px rgba(227,184,102,.15)}
+.check input{accent-color:var(--gold)} .cutbar input{accent-color:var(--gold)}
+/* feed */
+.ev{border-bottom:1px solid rgba(227,184,102,.1)}
+.ev .who{color:#fff3d6}
+.k-join{background:#5fd38a} .k-death{background:var(--red)} .k-advancement{background:#a083ee} .k-admin{background:var(--gold)}
+.ev .k{border-radius:50%;transform:rotate(0)}
+/* bottom sheet and modal */
+#sheet{background:linear-gradient(180deg,#140f1d,#0a080f);box-shadow:0 -1px 0 var(--line),0 -12px 40px rgba(0,0,0,.7);border-radius:14px 14px 0 0;border:0}
+.sheet-head{border-bottom:1px solid var(--line)}
+#scrim{background:rgba(4,3,8,.65);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+#modal{background:rgba(4,3,8,.7)}
+#modal h3{font:700 17px/1.2 var(--f-head);letter-spacing:.04em;color:#fff3d6}
+#builder{background:linear-gradient(180deg,#140f1d,#0a080f)} .bfoot{border-top:1px solid var(--line)}
+#toast{background:#120d1a;box-shadow:0 0 0 1px var(--gold3),0 10px 30px rgba(0,0,0,.6);border-radius:6px;color:var(--gold2)}
+#listenBar{background:#120d1a;box-shadow:0 0 0 1px var(--gold3);border-radius:6px}
+.lrow,.mobrow,.score{border-bottom:1px solid rgba(227,184,102,.1)}
+.bar{background:#05040a;border-radius:2px;overflow:hidden}
+.tokenbox{background:rgba(7,6,11,.85);border-radius:5px}
+/* login: the website hero */
+#login{background:linear-gradient(180deg,rgba(7,6,11,.35),rgba(7,6,11,.75) 60%,var(--night)),url(/hero.webp) center/cover no-repeat,var(--night)}
+#login::before,#login::after{display:none}
+.login-box{background:linear-gradient(180deg,rgba(22,16,30,.82),rgba(10,8,15,.9));box-shadow:var(--frame);border-radius:8px;padding:22px 20px 18px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.login-box .ew-title{font-size:40px;text-shadow:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(227,184,102,.35))}
+.ew-sub{font-family:var(--f-head);font-weight:600;color:var(--gold);letter-spacing:.32em}
+.login-box p{color:#cfc5d9}
+/* Minecraft-style panels pick up the gold frame */
+.mcpanel{background:linear-gradient(180deg,#1c1527,#120d1a);border:1px solid var(--gold3);box-shadow:0 0 0 3px rgba(7,6,11,.85),0 10px 30px rgba(0,0,0,.5)}
+.mcpanel::before,.mcpanel::after{border-color:var(--gold)}
+.mcpanel .slot{background:#2a2235;box-shadow:inset 2px 2px 0 #140f1c,inset -2px -2px 0 #463b55}
+.mcname{color:var(--gold2)}
+.ivhold{background:#120d1a;box-shadow:0 0 0 1px var(--line);border-radius:6px}
+.days label{background:rgba(27,20,38,.8)}
+.ach .achicon{background:#2a2235;box-shadow:inset 2px 2px 0 #140f1c,inset -2px -2px 0 #463b55}
+.ach.done .achicon{background:#6b4a1c;box-shadow:inset 2px 2px 0 #3d2a10,inset -2px -2px 0 var(--gold),0 0 10px rgba(227,184,102,.4)}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}
 </style>
 </head>

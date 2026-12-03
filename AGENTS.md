@@ -10,7 +10,7 @@ This repo's main project is **Everwyn App** (formerly Everwyn Watch; mod id and 
 - Do not rebuild or redesign the app, remove features, rename files without need, or replace the stack.
 - Do not change saved data formats (config JSON, markers, tiles, heights files) without the owner's OK.
 - Make only the changes the owner asks for; no unrelated features; no placeholder code over working code.
-- Keep the pixel Minecraft look (Silkscreen font, existing CSS variables) and plain, friendly wording.
+- The app must always resemble the Everwyn website (https://everwynsmp.online): night/plum backgrounds, gold trim and gold buttons, Cinzel / Cinzel Decorative headings, Alegreya Sans body text (see the "Everwyn website theme" block at the end of the CSS in index.html). Silkscreen pixel text stays only inside Minecraft item slots. Keep wording plain and friendly.
 - Server-only mod: never load or generate chunks; keep work off the server thread or rate-limited.
 - Work on a branch / pull request. Never push to `main`, merge, force-push, or delete branches without permission.
 - Update the files in `handoff/` (especially the handoff status and changelog) whenever you change something.

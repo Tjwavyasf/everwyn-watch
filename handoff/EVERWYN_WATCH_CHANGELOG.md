@@ -2,6 +2,12 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.5.0 — 2026-12-03 (branch `everwyn-app`)
+- Restyled the whole app to match the new website everwynsmp.online (owner's request; replaces the old "pixel look" rule). One override block "Everwyn website theme" at the end of the `<style>` in index.html: the website's colors (--night #07060b, --plum, --gold #e3b866/#f7dc95/#a8732a), fonts (Cinzel Decorative titles, Cinzel caps labels/buttons, Alegreya Sans body), gold gradient primary buttons, framed panels, "kicker" section headings, blurred nav bars, rounded bottom sheet. Silkscreen kept only for item-slot counts and passwords (`--mc`).
+- Login screen uses the website's hero picture: `web/hero.webp` (copied from the site), served at `/hero.webp` (WebServer STATIC map + image/webp type).
+- manifest/theme-color → #07060b. No features removed, no data formats changed.
+- Not restyled yet: `board.html` (public leaderboard page).
+
 ## 2.4.0 — 2026-12-03 (branch `everwyn-app`)
 - Moderators: the `helper` role (shown as "Moderator" in the app; config value still `helper`, "mod"/"moderator" also accepted) can now only watch (map, players, inventories read-only, Ledger, crash reports), `kick` and `unwhitelist`. Removed: message, broadcast, heal, feed, clear_effects, tp_to_player, tp_coords, to_spawn, waypoint_add, waypoint_share. Moderators can see the whitelist (`/api/whitelist` is staff, not admin).
 - Owner action `account_role` (`Accounts.setRole`): change a login's role without changing its password. App: Server tab → Staff logins → Change.
