@@ -116,9 +116,15 @@ final class LedgerBridge {
 
     /** Recent changes in a square around (x, z). Runs on a web thread. Problems come back as a readable message. */
     JsonObject lookup(String dim, int x, int z, int radius, int hours, String player, int limit) {
+        return lookup(dim, x, z, radius, hours, player, limit, 0, null);
+    }
+
+    /** before = only actions older than this id (for "Load more"); action = one Ledger action like block-break, or null for all. */
+    JsonObject lookup(String dim, int x, int z, int radius, int hours, String player, int limit, long before, String action) {
+        if (action != null && !action.matches("[a-z-]{1,40}")) action = null;
         if (!"ready".equals(status())) throw new IllegalArgumentException(installed() ? "Ledger hasn't made its database yet" : "Ledger isn't installed on the server");
         try {
-            return query(dim, x, z, radius, hours, player, limit);
+            return query(dim, x, z, radius, hours, player, limit, before, action);
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Throwable e) { // includes driver/native-library errors, which aren't Exceptions
@@ -131,7 +137,10 @@ final class LedgerBridge {
         }
     }
 
-    private JsonObject query(String dim, int x, int z, int radius, int hours, String player, int limit) throws Exception {
+    private JsonObject query(String dim, int x, int z, int radius, int hours, String player, int limit, long before, String action) throws Exception {
+        boolean hasPlayer = player != null && !player.isBlank();
+        // radius 0 with a player = everything that player did, in every world (for checking thieves and griefers)
+        boolean everywhere = radius <= 0 && hasPlayer;
         radius = Math.max(1, Math.min(64, radius));
         limit = Math.max(1, Math.min(500, limit));
         long since = hours > 0 ? System.currentTimeMillis() - hours * 3_600_000L : 0;
@@ -139,7 +148,7 @@ final class LedgerBridge {
         Map<String, Integer> byPlayer = new HashMap<>();
         try (Connection c = connect()) {
             Map<String, String> t = tables(c);
-            String sql = "SELECT a.id, ai.action_identifier, a.time, a.x, a.y, a.z, o.identifier, oo.identifier, s.name, p.player_name, a.rolled_back "
+            String sql = "SELECT a.id, ai.action_identifier, a.time, a.x, a.y, a.z, o.identifier, oo.identifier, s.name, p.player_name, a.rolled_back, w.identifier "
                     + "FROM " + t.get("actions") + " a "
                     + "JOIN " + t.get("actionidentifiers") + " ai ON ai.id = a.action_id "
                     + "JOIN " + t.get("worlds") + " w ON w.id = a.world_id "
@@ -147,17 +156,23 @@ final class LedgerBridge {
                     + "JOIN " + t.get("objectidentifiers") + " oo ON oo.id = a.old_object_id "
                     + "JOIN " + t.get("sources") + " s ON s.id = a.source "
                     + "LEFT JOIN " + t.get("players") + " p ON p.id = a.player_id "
-                    + "WHERE w.identifier = ? AND a.x BETWEEN ? AND ? AND a.z BETWEEN ? AND ?"
-                    + (player != null && !player.isBlank() ? " AND p.player_name = ?" : "")
+                    + (everywhere ? "WHERE 1=1" : "WHERE w.identifier = ? AND a.x BETWEEN ? AND ? AND a.z BETWEEN ? AND ?")
+                    + (hasPlayer ? " AND p.player_name = ? COLLATE NOCASE" : "")
+                    + (before > 0 ? " AND a.id < ?" : "")
+                    + (action != null ? " AND ai.action_identifier = ?" : "")
                     + " ORDER BY a.id DESC LIMIT ?";
             try (PreparedStatement st = c.prepareStatement(sql)) {
                 int i = 1;
-                st.setString(i++, dim);
-                st.setInt(i++, x - radius);
-                st.setInt(i++, x + radius);
-                st.setInt(i++, z - radius);
-                st.setInt(i++, z + radius);
-                if (player != null && !player.isBlank()) st.setString(i++, player);
+                if (!everywhere) {
+                    st.setString(i++, dim);
+                    st.setInt(i++, x - radius);
+                    st.setInt(i++, x + radius);
+                    st.setInt(i++, z - radius);
+                    st.setInt(i++, z + radius);
+                }
+                if (hasPlayer) st.setString(i++, player);
+                if (before > 0) st.setLong(i++, before);
+                if (action != null) st.setString(i++, action);
                 st.setInt(i, Math.min(2000, limit * 4));
                 try (ResultSet rs = st.executeQuery()) {
                     while (rs.next() && rows.size() < limit) {
@@ -176,6 +191,7 @@ final class LedgerBridge {
                         String source = rs.getString(9);
                         r.addProperty("who", who != null ? who : "@" + source);
                         r.addProperty("rolledBack", rs.getBoolean(11));
+                        r.addProperty("dim", rs.getString(12));
                         rows.add(r);
                         byPlayer.merge(who != null ? who : "@" + source, 1, Integer::sum);
                     }
@@ -187,6 +203,7 @@ final class LedgerBridge {
         JsonObject counts = new JsonObject();
         byPlayer.forEach(counts::addProperty);
         o.add("byPlayer", counts);
+        o.addProperty("everywhere", everywhere);
         return o;
     }
 

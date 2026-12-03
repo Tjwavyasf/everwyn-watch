@@ -2,6 +2,12 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.4.0 — 2026-12-03 (branch `everwyn-app`)
+- Moderators: the `helper` role (shown as "Moderator" in the app; config value still `helper`, "mod"/"moderator" also accepted) can now only watch (map, players, inventories read-only, Ledger, crash reports), `kick` and `unwhitelist`. Removed: message, broadcast, heal, feed, clear_effects, tp_to_player, tp_coords, to_spawn, waypoint_add, waypoint_share. Moderators can see the whitelist (`/api/whitelist` is staff, not admin).
+- Owner action `account_role` (`Accounts.setRole`): change a login's role without changing its password. App: Server tab → Staff logins → Change.
+- Ledger player history: `/api/ledger` with `player` and `radius=0` returns everything that player did in every world (rows carry `dim`); new params `before` (id, for Load more) and `action` (e.g. block-break, block-place, item-remove, item-insert, entity-kill). App: "What they changed" now opens on Everywhere with filters Broke / Placed / Took from chests / Put in chests / Killed, Load more, and tap a row to look around that spot. Undo is only offered for an area (Ledger rollback needs a range).
+- Still waiting on the owner: the link to the new Everwyn website, so the app can be restyled to match it.
+
 ## 2.3.2 — 2026-11-08 (branch `everwyn-app`)
 - Bug: if `config/everwyn-watch.json` could not be read (e.g. a typo after a hand edit), `WatchConfig.load` used defaults **and saved them over the file**, wiping the owner's port (9063 → 8125), passwords and webhooks. The live server showed "dashboard running on port 8125" and the app timed out. Now the unreadable file is first copied to `everwyn-watch.json.broken-<time>` (log says so); if even the copy fails, the file is left untouched and nothing is saved.
 - Note: the `SQLITE_CONSTRAINT_NOTNULL players.player_name` warnings in the server log come from Ledger 1.3.18 itself (Everwyn only reads Ledger's database).

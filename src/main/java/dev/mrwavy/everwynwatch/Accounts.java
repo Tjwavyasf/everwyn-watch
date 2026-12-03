@@ -27,11 +27,13 @@ final class Accounts {
 
     record Account(String name, Role role) {}
 
-    /** What a helper may do. Admins and the owner may do everything (except managing logins: owner only). */
-    static final Set<String> HELPER_ACTIONS = Set.of(
-            "message", "broadcast", "heal", "feed", "clear_effects", "tp_to_player", "tp_coords",
-            "to_spawn", "kick", "waypoint_add", "waypoint_share");
-    static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "admin_name", "pack_undo");
+    /**
+     * What a moderator ("helper" in the config) may do: watch the map and players, check Ledger, kick and unwhitelist.
+     * No gamemode, teleport, give, heal, inventory edits or anything else. Admins and the owner may do everything
+     * (except managing logins: owner only).
+     */
+    static final Set<String> HELPER_ACTIONS = Set.of("kick", "unwhitelist");
+    static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "account_role", "admin_name", "pack_undo");
 
     private final WatchConfig cfg;
     private final Path auditFile;
@@ -104,6 +106,20 @@ final class Accounts {
         return "Removed login " + name;
     }
 
+    /** Changes what a login can do without changing its password. */
+    synchronized String setRole(String name, String roleName) {
+        Role role = role(roleName);
+        if (role == Role.OWNER) role = Role.ADMIN;
+        for (WatchConfig.AccountEntry a : cfg.accounts) {
+            if (a.name.equalsIgnoreCase(name)) {
+                a.role = role.name().toLowerCase(Locale.ROOT);
+                cfg.save();
+                return a.name + " is now " + (role == Role.HELPER ? "a moderator" : role == Role.ADMIN ? "an admin" : "a viewer");
+            }
+        }
+        throw new IllegalArgumentException("No login called " + name);
+    }
+
     synchronized JsonArray list() {
         JsonArray arr = new JsonArray();
         for (WatchConfig.AccountEntry a : cfg.accounts) {
@@ -142,7 +158,7 @@ final class Accounts {
         if (s == null) return Role.VIEWER;
         return switch (s.toLowerCase(Locale.ROOT)) {
             case "admin" -> Role.ADMIN;
-            case "helper" -> Role.HELPER;
+            case "helper", "mod", "moderator" -> Role.HELPER;
             case "owner" -> Role.OWNER;
             default -> Role.VIEWER;
         };

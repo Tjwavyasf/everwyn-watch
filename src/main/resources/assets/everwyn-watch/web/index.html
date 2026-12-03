@@ -821,6 +821,10 @@ $("#sheet").addEventListener("click", e => {
   if (lr && L) { L.radius = +lr.dataset.lr; loadLedger(); }
   if (lh && L) { L.hours = +lh.dataset.lh; loadLedger(); }
   if (lp && L) { L.player = lp.dataset.lp || null; loadLedger(); }
+  const lk = e.target.closest("[data-lk]"), lm = e.target.closest("[data-lmore]"), lg = e.target.closest("[data-lgo]");
+  if (lk && L) { L.kind = lk.dataset.lk; loadLedger(); }
+  if (lm && L) { lm.disabled = true; lm.textContent = "Loading…"; loadLedger(true); }
+  if (lg && L) { const [dim, x, y, z] = lg.dataset.lgo.split("|"); openLedger(dim, +x, +y, +z); }
 });
 $("#sheet").addEventListener("click", async e => {
   const ds = sheetMode === "death" && canAll() && openDeathData?.online ? e.target.closest("[data-dslot]") : null;
@@ -1747,25 +1751,37 @@ let L = null;
 function openLedger(dim, x, y, z, player = null) {
   sheetPlayer = null; openDeathData = null;
   sheetMode = "ledger";
-  L = { dim, x, y, z, radius: player ? 32 : 8, hours: 24, player, data: null };
+  // With a player: everything they did, in every world (radius 0). Without: changes around this spot.
+  L = { dim, x, y, z, radius: player ? 0 : 8, hours: 0, player, kind: "", data: null };
   renderLedger(); loadLedger();
 }
-async function loadLedger() {
+async function loadLedger(more = false) {
   if (state.ledger !== "ready") { L.data = { error: state.ledger || "missing" }; renderLedger(); return; }
-  L.data = null; renderLedger();
+  if (!L.player && L.radius === 0) L.radius = 16; // "everywhere" needs a player
+  const old = more && L.data && L.data.actions ? L.data : null;
+  if (!old) { L.data = null; renderLedger(); }
   try {
     const qs = new URLSearchParams({ dim: L.dim, x: L.x, z: L.z, radius: L.radius, hours: L.hours, limit: 200 });
     if (L.player) qs.set("player", L.player);
+    if (L.kind) qs.set("action", L.kind);
+    if (old && old.actions.length) qs.set("before", old.actions[old.actions.length - 1].id);
     const res = await api("/api/ledger?" + qs);
     const d = await res.json();
-    L.data = res.ok ? d : { error: d.error || "Couldn't search Ledger" };
-  } catch (e) { L.data = { error: "Couldn't reach the server" }; }
+    if (!res.ok) L.data = old ? Object.assign(old, { moreError: d.error || "Couldn't load more" }) : { error: d.error || "Couldn't search Ledger" };
+    else if (old) {
+      for (const [n, c] of Object.entries(d.byPlayer || {})) old.byPlayer[n] = (old.byPlayer[n] || 0) + c;
+      old.actions = old.actions.concat(d.actions); old.more = d.actions.length >= 200; L.data = old;
+    } else { d.more = d.actions.length >= 200; L.data = d; }
+  } catch (e) { L.data = old || { error: "Couldn't reach the server" }; }
   renderLedger();
 }
+const LEDGER_KINDS = [["", "Everything"], ["block-break", "Broke"], ["block-place", "Placed"], ["item-remove", "Took from chests"], ["item-insert", "Put in chests"], ["entity-kill", "Killed"]];
 function renderLedger() {
   if (sheetMode !== "ledger" || !L) return; // panel was closed
   const d = L.data;
-  let b = `<div class="filters">${[5, 8, 16, 32].map(r => `<button class="chip ${L.radius === r ? "on" : ""}" data-lr="${r}">${r} blocks</button>`).join("")}</div>
+  const radii = (L.player ? [[0, "Everywhere"]] : []).concat([5, 8, 16, 32].map(r => [r, r + " blocks"]));
+  let b = `<div class="filters">${radii.map(([r, l]) => `<button class="chip ${L.radius === r ? "on" : ""}" data-lr="${r}">${l}</button>`).join("")}</div>
+    <div class="filters" style="margin-top:6px">${LEDGER_KINDS.map(([k, l]) => `<button class="chip ${L.kind === k ? "on" : ""}" data-lk="${k}">${l}</button>`).join("")}</div>
     <div class="filters" style="margin-top:6px">${[[1, "1 hour"], [6, "6 hours"], [24, "1 day"], [168, "1 week"], [0, "All time"]].map(([h, l]) =>
       `<button class="chip ${L.hours === h ? "on" : ""}" data-lh="${h}">${l}</button>`).join("")}</div>`;
   if (!d) b += `<div class="empty">Searching…</div>`;
@@ -1774,20 +1790,24 @@ function renderLedger() {
   else if (d.error) b += `<div class="note bad">${esc(d.error)}</div>`;
   else {
     const names = Object.entries(d.byPlayer || {}).sort((a, c) => c[1] - a[1]);
+    if (L.radius === 0) b += `<div class="note" style="margin-top:8px">Everything <b>${esc(L.player)}</b> broke, placed, took or put anywhere, newest first. Tap a line to look around that spot.</div>`;
     b += `<div class="filters" style="margin-top:6px"><button class="chip ${!L.player ? "on" : ""}" data-lp="">Everyone</button>${
       (L.player && !names.find(n => n[0] === L.player) ? [[L.player, 0]] : []).concat(names).map(([n, c]) => `<button class="chip ${L.player === n ? "on" : ""}" data-lp="${esc(n)}">${esc(n)}${c ? " · " + c : ""}</button>`).join("")}</div>`;
     if (!d.actions.length) b += `<div class="empty">No changes recorded here for that time</div>`;
     else {
-      if (canAll()) b += `<div class="actions" style="margin:10px 0"><button class="btn red" data-a="lrb" style="grid-column:1/-1">Undo ${L.player ? esc(L.player) + "'s" : "these"} changes</button></div>`;
+      if (canAll() && L.radius > 0) b += `<div class="actions" style="margin:10px 0"><button class="btn red" data-a="lrb" style="grid-column:1/-1">Undo ${L.player ? esc(L.player) + "'s" : "these"} changes</button></div>`;
       b += d.actions.map(a => {
         const obj = a.object && !/:air$/.test(a.object) ? a.object : a.oldObject;
-        return `<div class="lrow"><div class="slot">${itemFace(obj)}</div><div class="pmain">
+        const spot = L.radius === 0 ? ` data-lgo="${esc(a.dim || L.dim)}|${a.x}|${a.y}|${a.z}" style="cursor:pointer"` : "";
+        return `<div class="lrow"${spot}><div class="slot">${itemFace(obj)}</div><div class="pmain">
           <div><b>${esc(a.who)}</b> ${esc(LEDGER_VERBS[a.action] || a.action)} ${esc(nameOf(obj))}${a.rolledBack ? ' <span class="tag">undone</span>' : ""}</div>
-          <div class="sub">${a.time ? ago(a.time) : ""} · ${a.x}, ${a.y}, ${a.z}</div></div></div>`;
+          <div class="sub">${a.time ? ago(a.time) : ""} · ${L.radius === 0 && a.dim ? esc(dimName(a.dim)) + " · " : ""}${a.x}, ${a.y}, ${a.z}</div></div></div>`;
       }).join("");
+      if (d.moreError) b += `<div class="note bad">${esc(d.moreError)}</div>`;
+      if (d.more) b += `<div class="actions" style="margin:10px 0"><button class="btn" data-lmore="1" style="grid-column:1/-1">Load more</button></div>`;
     }
   }
-  openPanel(`<div class="pmain"><div class="pname">${L.player ? esc(L.player) + "'s changes" : "Who changed this?"}</div><div class="sub">${esc(dimName(L.dim))} · around ${L.x}, ${L.z}</div></div>`, b);
+  openPanel(`<div class="pmain"><div class="pname">${L.player ? esc(L.player) + "'s changes" : "Who changed this?"}</div><div class="sub">${L.radius === 0 ? "Every world" : esc(dimName(L.dim)) + " · around " + L.x + ", " + L.z}</div></div>`, b);
 }
 async function ledgerRollback() {
   const hours = L.hours || 720;
@@ -2029,7 +2049,7 @@ $("#mobGuardBox").addEventListener("click", async e => {
 /* ---------- server-wide hostile cleanup and whitelist ---------- */
 async function refreshWhitelist() {
   const el = $("#whitelistBox");
-  if (!canAll()) { el.textContent = "Whitelist management requires admin access."; return; }
+  if (!canDo("unwhitelist")) { el.textContent = "Only staff can manage the whitelist."; return; }
   try {
     const res = await api("/api/whitelist");
     if (!res.ok) throw Error("Whitelist unavailable");
@@ -2039,7 +2059,7 @@ async function refreshWhitelist() {
   } catch (e) { el.textContent = "Couldn't load whitelist."; }
 }
 $("#whitelistBox").addEventListener("click", async e => {
-  const b = e.target.closest("[data-unwhite]"); if (!b || !canAll()) return;
+  const b = e.target.closest("[data-unwhite]"); if (!b || !canDo("unwhitelist")) return;
   const name = b.dataset.unwhite;
   if (await choose(`Unwhitelist ${name}?`, "They won't be able to join while the whitelist is enabled. This does not ban or immediately kick them.", [{ key: "yes", label: "Unwhitelist", cls: "red" }]) !== "yes") return;
   if (await action({ action: "unwhitelist", player: name })) refreshWhitelist();
@@ -2138,9 +2158,9 @@ function renderAdminBox() {
   }
   if (state.me?.role === "owner") {
     const acc = accountsData?.accounts || [];
-    h += `<h2 class="sec">Helper logins</h2><p class="hint">Give helpers their own password. <b>Helpers</b> can heal, feed, teleport, message, kick and add waypoints. <b>Admins</b> can do everything except manage logins. <b>Viewers</b> can only look.</p>
-      ${acc.map(a => `<div class="card prow" style="cursor:default"><div class="pmain"><div class="pname">${esc(a.name)} <span class="tag">${esc(a.role)}</span></div><div class="sub">Added ${ago(a.created)}</div></div>
-        <button class="btn small red" data-delacc="${esc(a.name)}">Remove</button></div>`).join("")}
+    h += `<h2 class="sec">Staff logins</h2><p class="hint">Give helpers their own password. <b>Moderators</b> can watch the map and players, check what people broke, placed or took, kick players and take them off the whitelist. Nothing else (no creative, no teleporting). <b>Admins</b> can do everything except manage logins. <b>Viewers</b> can only look.</p>
+      ${acc.map(a => `<div class="card prow" style="cursor:default"><div class="pmain"><div class="pname">${esc(a.name)} <span class="tag">${esc(ROLE_NAMES[a.role] || a.role)}</span></div><div class="sub">Added ${ago(a.created)}</div></div>
+        <button class="btn small" data-roleacc="${esc(a.name)}" data-role="${esc(a.role)}">Change</button><button class="btn small red" data-delacc="${esc(a.name)}">Remove</button></div>`).join("")}
       <div class="actions"><button class="btn green" id="addAcc" style="grid-column:1/-1">+ Add a login</button></div>`;
   }
   if (accountsData?.audit?.length) {
@@ -2151,9 +2171,18 @@ function renderAdminBox() {
   const pb = $("#pubBoard"); if (pb) pb.onchange = e => action({ action: "leaderboard_public", on: e.target.checked });
   const add = $("#addAcc"); if (add) add.onclick = addLogin;
 }
+const ROLE_NAMES = { helper: "moderator", admin: "admin", viewer: "viewer" };
+const ROLE_OPTIONS = [["helper", "Moderator (watch, kick, unwhitelist)"], ["admin", "Admin (everything but logins)"], ["viewer", "Viewer (look only)"]];
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-roleacc]");
+  if (!b) return;
+  const name = b.dataset.roleacc;
+  const v = await ask(`What can ${name} do?`, [{ name: "role", label: "Their password stays the same", type: "select", value: b.dataset.role, options: ROLE_OPTIONS }], "Save");
+  if (v && await action({ action: "account_role", name, role: v.role })) loadAccounts();
+});
 async function addLogin() {
   const v = await ask("Add a login", [{ name: "name", label: "Who is it for?", placeholder: "Their name" },
-    { name: "role", label: "What can they do?", type: "select", value: "helper", options: [["helper", "Helper (heal, teleport, kick…)"], ["admin", "Admin (everything but logins)"], ["viewer", "Viewer (look only)"]] }], "Create");
+    { name: "role", label: "What can they do?", type: "select", value: "helper", options: ROLE_OPTIONS }], "Create");
   if (!v) return;
   const r = await action({ action: "account_add", name: v.name, role: v.role });
   if (!r?.token) return;

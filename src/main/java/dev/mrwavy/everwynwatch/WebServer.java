@@ -298,7 +298,7 @@ public final class WebServer {
             case "/api/lag" -> sendJson(ex, 200, onServer(() -> PerfMonitor.lagReport(s.server).toString(), 10));
             case "/api/leaderboard" -> sendJson(ex, 200, onServer(s.boards::json, 20));
             case "/api/whitelist" -> {
-                if (!admin) { sendJson(ex, 403, error("Only admins can view the whitelist")); return; }
+                if (!staff) { sendJson(ex, 403, error("Viewers can't view the whitelist")); return; }
                 JsonArray arr = new JsonArray();
                 for (String name : onServer(() -> s.server.getPlayerManager().getWhitelistedNames(), 5)) arr.add(name);
                 sendJson(ex, 200, arr.toString());
@@ -328,7 +328,7 @@ public final class WebServer {
                 }
                 JsonObject o = s.ledger.lookup(q.getOrDefault("dim", "minecraft:overworld"), (int) parseLong(q.get("x"), 0),
                         (int) parseLong(q.get("z"), 0), (int) parseLong(q.get("radius"), 8), (int) parseLong(q.get("hours"), 24),
-                        q.get("player"), (int) parseLong(q.get("limit"), 200));
+                        q.get("player"), (int) parseLong(q.get("limit"), 200), parseLong(q.get("before"), 0), q.get("action"));
                 sendJson(ex, 200, o.toString());
             }
             case "/api/audio" -> {

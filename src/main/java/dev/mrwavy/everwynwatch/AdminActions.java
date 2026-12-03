@@ -37,6 +37,7 @@ final class AdminActions {
                 yield "TOKEN:" + token;
             }
             case "account_remove" -> s.accounts.remove(str(req, "name"));
+            case "account_role" -> s.accounts.setRole(str(req, "name"), str(req, "role"));
             case "clear_items" -> {
                 Integer cx = req.has("cx") ? (int) num(req, "cx") : null, cz = req.has("cz") ? (int) num(req, "cz") : null;
                 int n = PerfMonitor.clearItems(server, req.has("dim") ? str(req, "dim") : null, cx, cz);
