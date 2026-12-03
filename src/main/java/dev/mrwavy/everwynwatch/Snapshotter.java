@@ -96,6 +96,7 @@ public final class Snapshotter {
         root.add("waypoints", m.get("waypoints"));
         root.add("deaths", m.get("deaths"));
         root.add("challenges", challenges.toJson());
+        if (services != null && services.territories != null) root.add("territories", services.territories.json());
         root.addProperty("yigd", net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("yigd"));
         root.addProperty("icons", IconRenderer.status());
 

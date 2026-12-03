@@ -336,6 +336,20 @@ public final class WebServer {
                     }
                 }
             }
+            case "/api/flag" -> {
+                String id = q.getOrDefault("id", "");
+                byte[] data = s.territories.flag(id);
+                if (data == null) {
+                    ex.sendResponseHeaders(404, -1);
+                } else {
+                    ex.getResponseHeaders().set("Content-Type", s.territories.flagType(id));
+                    ex.getResponseHeaders().set("Cache-Control", "private, max-age=604800");
+                    ex.sendResponseHeaders(200, data.length);
+                    try (OutputStream os = ex.getResponseBody()) {
+                        os.write(data);
+                    }
+                }
+            }
             case "/api/live" -> {
                 String dim = q.getOrDefault("dim", "minecraft:overworld");
                 double x = parseLong(q.get("x"), 0), z = parseLong(q.get("z"), 0);
@@ -516,7 +530,7 @@ public final class WebServer {
                     sendJson(ex, 403, error("Admin actions are turned off in the config"));
                     return;
                 }
-                byte[] body = ex.getRequestBody().readNBytes(65536);
+                byte[] body = ex.getRequestBody().readNBytes(400_000); // room for a territory flag picture
                 JsonObject req = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
                 String action = req.has("action") ? req.get("action").getAsString() : "";
                 if (!Accounts.allowed(me.role(), action)) {
@@ -531,7 +545,12 @@ public final class WebServer {
                         return;
                     }
                 }
-                String msg = onServer(() -> AdminActions.run(s, me.name(), req), 8);
+                // Territories are only a file, no game state: save them here so a flag picture never slows the server.
+                String msg = switch (action) {
+                    case "territory_save" -> s.territories.save(req, me.name());
+                    case "territory_delete" -> s.territories.delete(req.has("id") ? req.get("id").getAsString() : "");
+                    default -> onServer(() -> AdminActions.run(s, me.name(), req), 8);
+                };
                 s.accounts.record(me, action, msg.startsWith("TOKEN:") ? "Created login " + req.get("name").getAsString() : msg);
                 s.server.execute(s.snapshotter::refresh); // show the change in the app right away
                 JsonObject o = new JsonObject();

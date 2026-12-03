@@ -49,6 +49,7 @@ public class EverwynWatch implements DedicatedServerModInitializer {
         s.cfg = config;
         s.events = new EventLog(config.eventBufferSize);
         s.markers = new Markers(configDir.resolve("everwyn-watch-markers.json"));
+        s.territories = new Territories(configDir.resolve("everwyn-watch-territories.json"));
         s.accounts = new Accounts(config, configDir.resolve("everwyn-watch-audit.json"));
         s.trails = new Trails(cacheDir.resolve("trails.json"));
         s.perf = new PerfMonitor(config);

@@ -280,6 +280,30 @@ input.bfield,.field input,select,textarea{border-radius:4px}
 .login-box img.ew-logo{width:100%;max-width:340px;height:auto;box-shadow:none;border-radius:0;image-rendering:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .hdr-logo{height:38px;width:auto;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 header{gap:8px} header .pill:first-of-type{margin-left:auto}
+/* kingdom territories */
+.terrbar{position:absolute;left:50%;top:62px;transform:translateX(-50%);width:min(92vw,420px);background:rgba(12,9,18,.94);box-shadow:0 0 0 1px var(--gold3),0 6px 20px rgba(0,0,0,.5);border-radius:8px;padding:10px 12px;text-align:center;z-index:5}
+.terrbar span{display:block;font-family:var(--f-head);color:var(--gold2);font-size:13px;margin-bottom:8px}
+.terrbar .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.terrbar .btn:disabled{opacity:.45}
+.tcolors{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.field .tcolors input[type=color]{width:52px!important;min-width:52px;flex:none;height:40px;padding:2px!important;border:0;border-radius:6px;background:#0b0810!important;box-shadow:0 0 0 1px var(--gold3);cursor:pointer}
+.tsw{width:28px;height:28px;border-radius:50%;border:0;box-shadow:0 0 0 2px #14101c,0 0 0 3px var(--gold3);cursor:pointer}
+.tflag{display:flex;gap:12px;align-items:center}
+.tprev{width:96px;height:68px;flex:none;display:grid;place-items:center;background:#0b0810;border-radius:6px;box-shadow:inset 0 0 0 1px var(--gold3);overflow:hidden;text-align:center}
+.tprev img{max-width:92px;max-height:64px;image-rendering:auto}
+.tprev small{font-size:11px;color:var(--muted);display:block}
+.tfbtns{display:flex;flex-direction:column;gap:6px}
+.tpen{display:inline-block;width:44px;height:30px;background:var(--tc,#e3b866);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+.tinfo{text-align:center}
+.tbig{display:grid;place-items:center;min-height:84px;margin:4px 0 8px}
+.tbig img{max-width:180px;max-height:120px;box-shadow:0 0 0 2px #14101c,0 0 0 3px var(--gold);border-radius:2px}
+.tbig .tpen{width:96px;height:66px}
+.tname{font-family:var(--f-title);font-size:22px;color:var(--gold2);margin-bottom:6px}
+.tchip{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:8px}
+.tchip i{width:16px;height:16px;border-radius:4px;background:var(--tc);box-shadow:0 0 0 1px var(--gold3)}
+.tnote{font-style:italic;margin:4px 0 10px;line-height:1.45}
+.tinfo .sub{margin:4px 0;white-space:normal}
+.tinfo .choices{margin-top:12px}
 /* ===== Everwyn website theme (matches everwynsmp.online): night, plum and gold ===== */
 :root{
   --night:#07060b; --night2:#0e0b15; --plum:#1a1224; --gold:#e3b866; --gold2:#f7dc95; --gold3:#a8732a; --gold-d:#a8732a;
@@ -517,8 +541,10 @@ i.wl-green{background:#5fd38a;box-shadow:0 0 6px #5fd38a} i.wl-yellow{background
       <div class="cutbar only-3d hidden" id="cutBar"><span>See inside</span><button id="cutDown" aria-label="Slice lower">▼</button><input type="range" id="cutRange" min="-64" max="320" step="1" value="320" aria-label="See inside: slice height"><button id="cutUp" aria-label="Slice higher">▲</button><b id="cutVal">Off</b></div>
       <div class="map-info" id="mapInfo"></div>
       <div class="map-status hidden" id="mapStatus"></div>
+      <div class="terrbar hidden" id="terrBar"><span id="terrMsg"></span><div class="row"><button class="btn small" id="terrUndo">Undo corner</button><button class="btn small green" id="terrFinish">Finish</button><button class="btn small" id="terrCancel">Cancel</button></div></div>
       <div class="map-hint hidden" id="mapHint">Hold anywhere on the map to drop a waypoint</div>
       <div class="map-side">
+        <button class="btn only-2d hidden" id="terrBtn" aria-label="Kingdom territories" style="font-size:16px">⚑</button>
         <button class="btn" id="layersBtn" aria-label="Markers" style="font-size:12px">◆</button>
         <button class="btn only-3d" id="realBtn" aria-label="Real blocks or simple terrain" style="font-size:10px">Real</button>
         <button class="btn only-table" id="rotL" aria-label="Turn left">⟲</button>
@@ -777,6 +803,7 @@ function onState() {
   const tps = state.tps ?? 20, col = tps >= 19 ? "var(--grass)" : tps >= 15 ? "var(--gold)" : "var(--red)";
   $("#tpsPill").innerHTML = `<span class="dot" style="background:${col}"></span>${tps.toFixed(1)} TPS`;
   $("#sayForm").classList.toggle("hidden", !canDo("broadcast"));
+  $("#terrBtn").classList.toggle("hidden", !canAll());
   renderDims(); renderChips(); renderPlayers(); renderChallenges(); renderServerTab();
   if (currentView === "server" && lastPub !== state.publicLeaderboard) { lastPub = state.publicLeaderboard; renderAdminBox(); }
   if (isStaff() && !store.get("ew_hint")) {
@@ -1560,6 +1587,7 @@ async function mapSpotMenu(dim, x, y, z) {
   if (canAll()) { try { const r = await api("/api/schematic"); if (r.ok) schem = await r.json(); } catch (e) {} }
   if (canDo("waypoint_add")) buttons.push({ key: "wp", label: "Drop a waypoint here", cls: "green" });
   if (isStaff()) buttons.push({ key: "ledger", label: "Who changed this area? (Ledger)" }, { key: "chests", label: "Chests here: who took what" });
+  if (canAll()) buttons.push({ key: "terr", label: "Draw a kingdom territory from here" });
   if (canAll()) { buttons.push({ key: "pkg", label: "Care package here" }); buttons.push({ key: "wave", label: "Mob wave challenge here" }); }
   if (isStaff()) buttons.push({ key: "chest", label: "Open the chest/container here" });
   if (canDo("spawn_mob")) buttons.push({ key: "spawn", label: "Spawn a mob here" });
@@ -1567,6 +1595,7 @@ async function mapSpotMenu(dim, x, y, z) {
   if (!buttons.length) return;
   const k = await choose(`${dimName(dim)} · ${x}, ${z}`, "", buttons);
   if (k === "wp") addWaypoint(dim, x, y, z, "");
+  else if (k === "terr") startTerritory(null, [x, z]);
   else if (k === "ledger") openLedger(dim, x, y, z);
   else if (k === "chests") openChests(dim, x, z);
   else if (k === "pkg") openBuilder("package", { name: "Care package", dim, x, y, z });
@@ -3661,6 +3690,8 @@ function drawMap() {
   }
 
   hitboxes = [];
+  drawTerritories(left, top, s, w, h);
+  drawTerrDraft(left, top, s);
   const mobCount = drawMobs(left, top, s, w, h);
   ctx.font = "11px Silkscreen, monospace"; ctx.textBaseline = "middle"; ctx.textAlign = "center";
   const onScreen = (x, y) => x > -40 && x < w + 40 && y > -40 && y < h + 40;
@@ -3765,6 +3796,271 @@ function drawMap() {
 }
 let hitboxes = [];
 
+/* ---------- kingdom territories: drawn by the owner, shown on everyone's map ---------- */
+// TERR.draw is the border being drawn: { dim, pts: [[x, z]...], edit: territory or null }
+const TERR = { draw: null, flags: new Map(), centers: new Map() };
+const TERR_COLORS = ["#e2bd5c", "#d9564f", "#4f7fd9", "#5caa4a", "#a77bff", "#40baaa", "#ff7a3d", "#e86fb0", "#f2efe6", "#2b2b33"];
+function terrList() { return state?.territories || []; }
+function terrFlag(t) { // the flag picture as { img, url }, loaded once per version
+  if (!t.hasFlag) return null;
+  const key = t.id + ":" + (t.flagVer || 0);
+  let f = TERR.flags.get(key);
+  if (!f) {
+    f = { img: null, url: "" };
+    TERR.flags.set(key, f);
+    api(`/api/flag?id=${encodeURIComponent(t.id)}&v=${t.flagVer || 0}`).then(r => r.ok ? r.blob() : null).then(async b => {
+      if (!b) return;
+      f.url = URL.createObjectURL(b);
+      f.img = await createImageBitmap(b);
+      requestDraw();
+    }).catch(() => {});
+  }
+  return f;
+}
+function terrInside(pts, x, z) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i], [xj, zj] = pts[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function terrArea(pts) {
+  let a = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1]);
+  return Math.abs(a / 2);
+}
+function terrCenter(t) { // a point well inside the border, for the flag and name
+  const key = t.id + ":" + (t.updated || 0);
+  if (TERR.centers.has(key)) return TERR.centers.get(key);
+  const pts = t.points;
+  let a = 0, cx = 0, cz = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const f = pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+    a += f; cx += (pts[j][0] + pts[i][0]) * f; cz += (pts[j][1] + pts[i][1]) * f;
+  }
+  let c = a ? [cx / (3 * a), cz / (3 * a)] : pts[0];
+  if (!terrInside(pts, c[0], c[1])) { // odd shapes: pick the spot farthest from the border
+    const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const edge = (x, z) => {
+      let best = 1e18;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [ax, az] = pts[j], [bx, bz] = pts[i], dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1;
+        const k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l));
+        best = Math.min(best, Math.hypot(x - ax - k * dx, z - az - k * dz));
+      }
+      return best;
+    };
+    let bestD = -1;
+    for (let i = 1; i < 24; i++) for (let j = 1; j < 24; j++) {
+      const x = x0 + (x1 - x0) * i / 24, z = z0 + (z1 - z0) * j / 24;
+      if (!terrInside(pts, x, z)) continue;
+      const d = edge(x, z);
+      if (d > bestD) { bestD = d; c = [x, z]; }
+    }
+  }
+  TERR.centers.set(key, c);
+  return c;
+}
+function terrAt(dim, x, z) { // the smallest territory that holds this spot
+  return terrList().filter(t => t.dim === dim && terrInside(t.points, x, z)).sort((a, b) => terrArea(a.points) - terrArea(b.points))[0] || null;
+}
+function hexRgb(hex) { const n = parseInt((hex || "#e2bd5c").slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function terrInk(hex) { const [r, g, b] = hexRgb(hex); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#14101c" : "#fff8e6"; }
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function drawPennant(c, x, y, w, h, color) { // stand-in flag when no picture was added
+  c.fillStyle = "#14101c"; c.fillRect(x - 1, y - 1, w + 2, h + 2);
+  c.fillStyle = color; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h); c.lineTo(x + w / 2, y + h * .72); c.lineTo(x, y + h); c.closePath(); c.fill();
+  c.strokeStyle = "rgba(226,189,92,.9)"; c.lineWidth = 1.5; c.stroke();
+  c.fillStyle = "rgba(255,255,255,.22)"; c.fillRect(x + 2, y + 2, w - 4, 3);
+}
+
+function drawTerritories(left, top, s, w, h) {
+  const list = terrList().filter(t => t.dim === view.dim);
+  if (!list.length) return;
+  const toS = p => [(p[0] - left) * s, (p[1] - top) * s];
+  // big ones first so smaller kingdoms inside them stay visible on top
+  list.sort((a, b) => terrArea(b.points) - terrArea(a.points));
+  for (const t of list) {
+    const sp = t.points.map(toS), [r, g, b] = hexRgb(t.color);
+    const xs = sp.map(p => p[0]), ys = sp.map(p => p[1]);
+    if (Math.max(...xs) < -20 || Math.min(...xs) > w + 20 || Math.max(...ys) < -20 || Math.min(...ys) > h + 20) continue;
+    const redrawing = TERR.draw?.edit?.id === t.id;
+    ctx.beginPath(); sp.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+    ctx.fillStyle = `rgba(${r},${g},${b},${redrawing ? .08 : .2})`; ctx.fill();
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(10,7,16,.75)"; ctx.lineWidth = 5; ctx.stroke();
+    ctx.strokeStyle = `rgb(${r},${g},${b})`; ctx.lineWidth = 2.5; ctx.setLineDash(redrawing ? [6, 6] : []); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // flags and names on top of all the borders
+  for (const t of list) {
+    const [cx, cz] = terrCenter(t), [x, y] = toS([cx, cz]);
+    if (x < -120 || x > w + 120 || y < -80 || y > h + 80) continue;
+    const fw = 40, fh = 28, fx = Math.round(x - fw / 2), fy = Math.round(y - fh - 4);
+    const f = terrFlag(t);
+    // pole
+    ctx.fillStyle = "#14101c"; ctx.fillRect(fx - 4, fy - 4, 4, fh + 12);
+    ctx.fillStyle = "#e2bd5c"; ctx.fillRect(fx - 3, fy - 3, 2, fh + 10);
+    if (f?.img) {
+      const k = Math.min(fw / f.img.width, fh / f.img.height), iw = Math.round(f.img.width * k), ih = Math.round(f.img.height * k);
+      ctx.fillStyle = "#14101c"; ctx.fillRect(fx - 1, fy - 1, iw + 2, ih + 2);
+      ctx.imageSmoothingEnabled = f.img.width > iw; ctx.drawImage(f.img, fx, fy, iw, ih); ctx.imageSmoothingEnabled = false;
+      ctx.strokeStyle = "rgba(226,189,92,.9)"; ctx.lineWidth = 1.5; ctx.strokeRect(fx - .5, fy - .5, iw + 1, ih + 1);
+    } else drawPennant(ctx, fx, fy, fw, fh, t.color);
+    // name in a chip of the kingdom's color
+    ctx.font = "700 13px Cinzel, Georgia, serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const tw = ctx.measureText(t.name).width + 16, ty = y + 12;
+    roundRect(ctx, x - tw / 2, ty - 10, tw, 20, 4);
+    ctx.fillStyle = "rgba(10,7,16,.85)"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,7,16,.85)"; ctx.stroke();
+    ctx.fillStyle = t.color; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(226,189,92,.95)"; ctx.stroke();
+    ctx.fillStyle = terrInk(t.color); ctx.fillText(t.name, x, ty + 1);
+    hitboxes.push({ x, y: y - 6, kind: "territory", ref: t });
+  }
+}
+function drawTerrDraft(left, top, s) {
+  const d = TERR.draw;
+  if (!d || d.dim !== view.dim || !d.pts.length) return;
+  const sp = d.pts.map(p => [(p[0] + .5 - left) * s, (p[1] + .5 - top) * s]), col = d.color || "#e2bd5c";
+  ctx.lineJoin = "round";
+  if (sp.length >= 3) {
+    const [r, g, b] = hexRgb(col);
+    ctx.beginPath(); sp.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+    ctx.fillStyle = `rgba(${r},${g},${b},.18)`; ctx.fill();
+  }
+  ctx.beginPath(); sp.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.strokeStyle = "rgba(10,7,16,.8)"; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+  if (sp.length >= 3) { // the closing edge, dashed
+    ctx.beginPath(); ctx.moveTo(...sp[sp.length - 1]); ctx.lineTo(...sp[0]);
+    ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  sp.forEach(([x, y], i) => {
+    ctx.fillStyle = "#14101c"; ctx.fillRect(x - 6, y - 6, 12, 12);
+    ctx.fillStyle = i === 0 ? "#fff8e6" : col; ctx.fillRect(x - 4, y - 4, 8, 8);
+  });
+}
+
+function terrBar() {
+  const d = TERR.draw, bar = $("#terrBar");
+  bar.classList.toggle("hidden", !d);
+  if (!d) return;
+  const n = d.pts.length;
+  $("#terrMsg").textContent = n === 0 ? "Tap the map to place the first corner" : n < 3 ? `${n} corner${n > 1 ? "s" : ""} · keep tapping around the border` : `${n} corners · tap the first corner or Finish`;
+  $("#terrFinish").disabled = n < 3;
+  $("#terrUndo").disabled = n === 0;
+}
+function startTerritory(edit, first) {
+  if (mapMode !== "2d") setMapMode("2d");
+  TERR.draw = { dim: edit ? edit.dim : view.dim, pts: first ? [first] : [], edit: edit || null, color: edit?.color };
+  if (edit) setDim(edit.dim);
+  terrBar(); requestDraw();
+}
+function terrTap(wx, wz, sx, sy) {
+  const d = TERR.draw;
+  if (d.dim !== view.dim) { toast("Switch back to " + dimName(d.dim) + " to keep drawing"); return; }
+  if (d.pts.length >= 3) { // tapped the first corner: done
+    const r = canvas.getBoundingClientRect(), f = d.pts[0];
+    const fx = (f[0] + .5 - view.cx) * view.scale + r.width / 2, fy = (f[1] + .5 - view.cz) * view.scale + r.height / 2;
+    if (Math.hypot(fx - sx, fy - sy) < 18) return finishTerritory();
+  }
+  if (d.pts.length >= 400) { toast("That's the most corners a border can have"); return; }
+  d.pts.push([wx, wz]);
+  terrBar(); requestDraw();
+}
+async function finishTerritory() {
+  const d = TERR.draw;
+  if (!d || d.pts.length < 3) return;
+  if (d.edit) {
+    const ok = await action({ action: "territory_save", id: d.edit.id, dim: d.dim, points: d.pts });
+    if (ok) { TERR.draw = null; terrBar(); }
+    return;
+  }
+  const saved = await territoryForm(null, d);
+  if (saved) { TERR.draw = null; terrBar(); requestDraw(); }
+}
+$("#terrUndo").addEventListener("click", () => { if (TERR.draw) { TERR.draw.pts.pop(); terrBar(); requestDraw(); } });
+$("#terrFinish").addEventListener("click", finishTerritory);
+$("#terrCancel").addEventListener("click", () => { TERR.draw = null; terrBar(); requestDraw(); });
+$("#terrBtn").addEventListener("click", async () => {
+  if (TERR.draw) return;
+  const mine = terrList();
+  const buttons = [{ key: "new", label: "Draw a new territory", cls: "green" }, ...mine.map(t => ({ key: "t:" + t.id, label: t.name + " · " + dimName(t.dim) }))];
+  const k = await choose("Kingdom territories", mine.length ? "Draw a new one, or pick one to change." : "Tap around a kingdom's border on the map, corner by corner. Everyone will see it.", buttons);
+  if (k === "new") startTerritory();
+  else if (k?.startsWith("t:")) {
+    const t = mine.find(x => "t:" + x.id === k);
+    if (t) { const [cx, cz] = terrCenter(t); setDim(t.dim); view.cx = cx; view.cz = cz; follow = null; renderChips(); requestDraw(); territoryMenu(t); }
+  }
+});
+
+// Turns any picture into a small flag (at most 128 x 96) so it stays light for everyone's app.
+async function flagFromFile(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 128 / bmp.width, 96 / bmp.height);
+  let w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = k < 1; g.imageSmoothingQuality = "high"; g.drawImage(bmp, 0, 0, w, h);
+  let url = c.toDataURL("image/png");
+  if (url.length > 90000) url = c.toDataURL("image/jpeg", 0.88);
+  return url;
+}
+function territoryForm(t, draft) {
+  let flag; // undefined = keep, "" = remove, data URL = new picture
+  const color = t?.color || draft?.color || TERR_COLORS[terrList().length % TERR_COLORS.length];
+  const html = fld("Kingdom name", inp("name", t?.name, "The Iron Crown", "text", 'required maxlength="40"'))
+    + fld("Color", `<div class="tcolors"><input type="color" name="color" value="${esc(color)}" aria-label="Any color">${TERR_COLORS.map(c => `<button type="button" class="tsw" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`, "Tap the big square to pick any color.")
+    + fld("Flag", `<div class="tflag"><div class="tprev" id="tPrev"></div><div class="tfbtns"><label class="btn small">Choose a picture<input type="file" accept="image/*" id="tFile" hidden></label><button type="button" class="btn small" id="tNoFlag">No flag</button></div></div>`, "Any picture works: a banner screenshot, a drawing, a logo.")
+    + fld("About this kingdom (optional)", area("note", t?.note, "Who rules here, what they stand for…", 3));
+  return formDialog(t ? "Edit territory" : "New kingdom territory", html, t ? "Save" : "Add territory", f => {
+    const prev = f.querySelector("#tPrev"), col = f.querySelector('[name="color"]');
+    const show = () => {
+      const url = flag !== undefined ? flag : (t ? terrFlag(t)?.url : "");
+      prev.style.setProperty("--tc", col.value);
+      prev.innerHTML = url ? `<img src="${url}" alt="">` : `<span class="tpen"></span><small>${t?.hasFlag && flag === undefined ? "Loading…" : "No flag yet"}</small>`;
+    };
+    col.addEventListener("input", () => { if (draft) { draft.color = col.value; requestDraw(); } show(); });
+    f.querySelectorAll(".tsw").forEach(b => b.onclick = () => { col.value = b.dataset.c; col.dispatchEvent(new Event("input")); });
+    f.querySelector("#tNoFlag").onclick = () => { flag = ""; show(); };
+    f.querySelector("#tFile").onchange = async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try { flag = await flagFromFile(file); show(); } catch (err) { toast("Couldn't read that picture"); }
+    };
+    show();
+  }).then(async v => {
+    if (!v) return false;
+    const body = { action: "territory_save", name: v.name, color: v.color, note: v.note || "" };
+    if (t) body.id = t.id; else { body.dim = draft.dim; body.points = draft.pts; }
+    if (flag !== undefined) body.flag = flag;
+    return !!(await action(body));
+  });
+}
+async function territoryMenu(t) {
+  const f = terrFlag(t), admin = canAll();
+  const a = terrArea(t.points), xs = t.points.map(p => p[0]), zs = t.points.map(p => p[1]);
+  const across = Math.round(Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)));
+  const [cx, cz] = terrCenter(t);
+  const here = (state?.players || []).filter(p => p.dim === t.dim && terrInside(t.points, p.x, p.z)).map(p => p.name);
+  const html = `<div class="tinfo" style="--tc:${esc(t.color)}">
+      <div class="tbig">${f?.url ? `<img src="${f.url}" alt="">` : `<span class="tpen"></span>`}</div>
+      <div class="tname">${esc(t.name)}</div>
+      <div class="tchip"><i></i>${esc(t.color)}</div>
+      ${t.note ? `<p class="tnote">${esc(t.note).replace(/\n/g, "<br>")}</p>` : ""}
+      <div class="sub">${esc(dimName(t.dim))} · center ${Math.round(cx)}, ${Math.round(cz)} · about ${across.toLocaleString()} blocks across · ${Math.round(a / 256).toLocaleString()} chunks</div>
+      <div class="sub">${here.length ? "Inside now: " + here.map(esc).join(", ") : "Nobody inside right now"}</div>
+      ${admin ? `<div class="choices"><button type="button" class="btn" data-t="edit">Edit name, color, flag</button><button type="button" class="btn" data-t="redraw">Redraw the border</button><button type="button" class="btn red" data-t="del">Delete territory</button></div>` : ""}
+    </div>`;
+  let pick = null;
+  await formDialog(t.name, html, null, (form, done) => form.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { pick = b.dataset.t; done(null); }));
+  if (pick === "edit") territoryForm(t);
+  else if (pick === "redraw") { startTerritory(t); toast("Tap the new border corner by corner"); }
+  else if (pick === "del") {
+    if (await choose(`Delete ${t.name}?`, "It disappears from everyone's map.", [{ key: "yes", label: "Delete", cls: "red" }]) === "yes") action({ action: "territory_delete", id: t.id });
+  }
+}
+
 function zoomAt(factor, sx, sy) {
   const dpr = window.devicePixelRatio || 1, w = canvas.width / dpr, h = canvas.height / dpr;
   const s = view.scale, ns = Math.min(8, Math.max(0.25, s * factor));
@@ -3787,7 +4083,7 @@ canvas.addEventListener("pointerdown", e => {
     const g = gesture = { startX: e.clientX, startY: e.clientY, t: Date.now(), moved: 0 };
     // Hold still for a moment to drop a waypoint there
     g.lp = setTimeout(() => {
-      if (gesture !== g || pointers.size !== 1 || g.moved > 6) return;
+      if (gesture !== g || pointers.size !== 1 || g.moved > 6 || TERR.draw) return;
       g.longPressed = true;
       try { navigator.vibrate && navigator.vibrate(20); } catch (err) {}
       const r = canvas.getBoundingClientRect();
@@ -3827,6 +4123,8 @@ function endPointer(e) {
   if (gesture?.lp) clearTimeout(gesture.lp);
   if (gesture && !gesture.pinch && !gesture.longPressed && gesture.moved <= 6 && Date.now() - gesture.t < 400 && e.type === "pointerup") {
     const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const twx = Math.floor(view.cx + (x - r.width / 2) / view.scale), twz = Math.floor(view.cz + (y - r.height / 2) / view.scale);
+    if (TERR.draw) { terrTap(twx, twz, x, y); gesture = pointers.size ? gesture : null; return; }
     const hits = hitboxes.filter(hb => Math.hypot(hb.x - x, hb.y - y) < 22);
     const hit = hits.find(hb => hb.kind === "player") || hits.find(hb => hb.kind !== "mob" && Math.hypot(hb.x - x, hb.y - y) < 14) ||
       hits.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
@@ -3835,6 +4133,8 @@ function endPointer(e) {
     else if (hit?.kind === "death") deathMenu(hit.ref);
     else if (hit?.kind === "challenge") challengeMenu(hit.ref);
     else if (hit?.kind === "mob") mobMenu(hit.ref);
+    else if (hit?.kind === "territory") territoryMenu(hit.ref);
+    else if (!hit) { const t = terrAt(view.dim, twx + .5, twz + .5); if (t) territoryMenu(t); }
   }
   if (pointers.size === 1) { const [p] = pointers.values(); gesture = { startX: p.x, startY: p.y, t: 0, moved: 99 }; }
   else if (pointers.size === 0) gesture = null;

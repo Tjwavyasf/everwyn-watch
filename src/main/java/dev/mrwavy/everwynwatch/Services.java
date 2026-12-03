@@ -10,6 +10,7 @@ final class Services {
     EventLog events;
     TileRenderer tiles;
     Markers markers;
+    Territories territories;
     Challenges challenges;
     DeathVault vault;
     Accounts accounts;

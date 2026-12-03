@@ -2,6 +2,15 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.11.0 — 2026-12-03 (branch `everwyn-app`)
+Owner's request: "draw out kingdom territories and it shows up on the map for everyone, any color, and in the middle it shows the flag, color and name".
+- **Kingdom territories** (`Territories`, new file `config/everwyn-watch-territories.json`; existing files unchanged). Each one has a name (up to 40 letters), any color (`#rrggbb`), the world, the border corners (3 to 400 x/z points), an optional flag picture (PNG or JPEG data URL, at most 80 KB) and an optional "about this kingdom" note. At most 100 territories.
+- **Drawing (owner and admins)**: the new ⚑ button on the map (or hold the map → "Draw a kingdom territory from here") starts drawing. Tap the map corner by corner; a bar shows Undo corner / Finish / Cancel, and dragging/zooming still works. Tapping the first corner again also finishes. Then a form asks for the name, a color (big square = any color, plus 10 quick colors) and a flag picture (any picture; the app shrinks it to at most 128 × 96 before sending).
+- **Everyone sees them** on the 2D map: filled in the kingdom's color with a colored border, and in the middle (the shape's center, or the spot farthest from the border for odd shapes) a flag on a gold pole (the picture, or a pennant in the kingdom's color when there's none) above the name on a chip of the kingdom's color. Tapping a territory (its flag or anywhere inside) shows the flag big, the name, the color, the note, its size, its center and who is inside right now. Owner and admins also get Edit name/color/flag, Redraw the border and Delete.
+- Server: the map list comes with `/api/state` (`territories`, without the pictures); pictures load from `/api/flag?id=` and are cached by the app. Actions `territory_save` (new, or change only the fields sent) and `territory_delete` (owner/admin; moderators and viewers can't) save the file on the web thread, not the server thread. `/api/action` now accepts bodies up to 400 KB (for the flag).
+- Not in the 3D views yet (2D map only).
+- Tested: build; save/change/reload/delete and bad input off-server; drawing, the form, flag upload, map drawing and the territory info on the mock server. Not tested on the real server.
+
 ## 2.10.0 — 2026-12-03 (branch `everwyn-app`)
 Owner's request: "get EVERY texture in game and put it in the watcher and every model".
 - **Every mob has its real 3D model** (`EntityModels`, new endpoints `/api/entitymodel?id=&baby=` and `/api/entitytex?p=`).
