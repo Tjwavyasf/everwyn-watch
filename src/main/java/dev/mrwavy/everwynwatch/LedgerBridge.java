@@ -78,7 +78,22 @@ final class LedgerBridge {
      * Ledger keeps its database in WAL mode, which SQLite often won't open read-only, so if the read-only
      * connection fails this opens it normally (still only reading, like Ledger's own lookups do).
      */
+    private long lastWarn = 0;
+
+    /** The same database problem repeats on every scan, so the full warning goes in the log at most every 30 minutes. */
+    private void warnOnce(Throwable e) {
+        long now = System.currentTimeMillis();
+        if (now - lastWarn > 30 * 60_000) {
+            lastWarn = now;
+            EverwynWatch.LOG.warn("Everwyn Watch couldn't read Ledger's database {} (this message repeats at most every 30 minutes)", db, e);
+        } else {
+            EverwynWatch.LOG.debug("Everwyn Watch couldn't read Ledger's database {}", db, e);
+        }
+    }
+
     private Connection connect() throws Exception {
+        if (!Files.exists(db) || Files.size(db) == 0) // don't create an empty file where Ledger's database should be
+            throw new IllegalArgumentException("Ledger's database isn't at " + db + " (is Ledger set up for MySQL or another folder?)");
         try {
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException e) {
@@ -133,7 +148,7 @@ final class LedgerBridge {
             tables = null; // look the tables up again next time
             Throwable root = e;
             while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-            EverwynWatch.LOG.warn("Everwyn Watch couldn't read Ledger's database {}", db, e);
+            warnOnce(e);
             String why = root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage();
             throw new IllegalArgumentException("Couldn't read Ledger's database: " + why);
         }
@@ -332,7 +347,7 @@ final class LedgerBridge {
             formats = null;
             Throwable root = e;
             while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-            EverwynWatch.LOG.warn("Everwyn Watch couldn't read Ledger's database {}", db, e);
+            warnOnce(e);
             throw new IllegalArgumentException("Couldn't read Ledger's database: " + (root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage()));
         }
     }

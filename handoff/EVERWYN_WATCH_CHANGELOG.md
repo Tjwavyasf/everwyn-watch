@@ -2,6 +2,13 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.11.1 — 2026-12-04 (branch `everwyn-app`)
+Owner's server log showed freezes: "Chunk read ... took too long (> 1min)", Valkyrien Skies "Too many physics frames", voice chat timeouts, spark "Timed out waiting for world statistics", plus Everwyn Watch "map problem (reading loaded chunks)" timeouts and a Ledger warning on every scan.
+- **The map no longer competes with players for chunk loading** (new `ServerLoad`). The 2D map and the 3D "real blocks" view read saved chunks through the server's own chunk storage queue (`ThreadedAnvilChunkStorage.getNbt`), the same queue that loads chunks for players. Before, one open map could queue up to 6 tiles × 64 chunks a second. Now all saved-chunk reads share a budget of 20 a second (burst 64); after any read slower than 3 s the map stops reading saved chunks for 30 s; and while the server is behind (average tick over 45 ms, or no tick for a second) the map draws nothing new and serves what it already has (tiles from memory/disk cache, 503 "busy" otherwise, which the app retries later).
+- **Ledger warning**: the full "couldn't read Ledger's database" warning is logged at most every 30 minutes, and the mod no longer creates an empty `ledger.sqlite` when the file is missing (the fallback connection could do that). The owner's log says the database at `./Everwyn/ledger.sqlite` has no Ledger tables: Ledger is probably writing somewhere else (MySQL or another folder) or that file was reset.
+- Not the root cause of the freezes by itself: the server thread was stalling (chunk reads over a minute). Owner was asked for a spark profile during lag.
+- Tested: build; rationing logic off-server. Not tested on the real server.
+
 ## Claude connector — 2026-12-04 (branch `everwyn-app`, no mod change)
 Owner's request: control the server from Claude (the app wasn't reachable because it isn't https).
 - New folder `claude-connector/`: `worker.js` is a Cloudflare Worker that is an MCP server for Claude custom connectors. It calls the app's existing API (`/api/state`, `/api/events`, `/api/inventory`, `/api/whitelist`, `/api/action`) with its own staff login token (`X-Watch-Device: claude-connector`, so the device lock is fine). Tools: `server_status`, `recent_activity`, `player_inventory`, `whitelist`, `run_action`. Login, settings and modpack actions are blocked in the Worker (`DEFAULT_BLOCKED`, or a `BLOCKED` variable); the login's role still applies, and kill/smite stay owner-only. The link is protected by a secret path (`/mcp/<CONNECTOR_KEY>`).

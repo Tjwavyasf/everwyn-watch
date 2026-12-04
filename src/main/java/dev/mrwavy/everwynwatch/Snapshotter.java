@@ -47,6 +47,7 @@ public final class Snapshotter {
     /** Called every tick with that tick's length; keeps a smoothed average. */
     public void recordTick(double ms) {
         avgMspt = avgMspt == 0 ? ms : avgMspt * 0.95 + ms * 0.05;
+        ServerLoad.tick(avgMspt);
     }
 
     public void refresh() {

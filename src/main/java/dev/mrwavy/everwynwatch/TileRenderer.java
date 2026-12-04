@@ -134,8 +134,8 @@ public final class TileRenderer {
         if (old != null && old.heights != null && now - old.renderedAt < (old.live ? cfg.tileCacheSeconds * 1000L : DISK_CACHE_MS)) {
             return new Result(old.png, old.heights, false);
         }
-        if (!allowRender()) {
-            // Too many fresh tiles this second; hand back the old one if we have it.
+        if (ServerLoad.busy() || !allowRender()) {
+            // Server is behind, or too many fresh tiles this second: hand back the old one if we have it.
             return old != null ? new Result(old.png, old.heights, old.heights == null) : new Result(null, null, true);
         }
 
@@ -153,7 +153,14 @@ public final class TileRenderer {
             problem("reading loaded chunks", e);
             raw = new Raw();
         }
-        try {
+        int needed = 0;
+        for (boolean done : raw.chunkDone) if (!done) needed++;
+        if (!ServerLoad.takeReads(needed)) {
+            // Reading saved chunks shares the server's chunk queue with players, so it is rationed. Try again later.
+            if (raw.anyLive) needed = -1; // draw what is loaded now, the rest next time
+            else return old != null ? new Result(old.png, old.heights, true) : new Result(null, null, true);
+        }
+        if (needed >= 0) try {
             sampleSaved(target, tx, tz, raw);
         } catch (Exception e) {
             problem("reading saved chunks", e);
@@ -269,8 +276,13 @@ public final class TileRenderer {
             for (int cz = 0; cz < 8; cz++) {
                 if (raw.chunkDone[cz * 8 + cx]) continue;
                 int chunkX = (bx0 >> 4) + cx, chunkZ = (bz0 >> 4) + cz;
-                Optional<NbtCompound> opt = world.getChunkManager().threadedAnvilChunkStorage
-                        .getNbt(new ChunkPos(chunkX, chunkZ)).get(5, TimeUnit.SECONDS);
+                Optional<NbtCompound> opt;
+                try {
+                    opt = world.getChunkManager().threadedAnvilChunkStorage.getNbt(new ChunkPos(chunkX, chunkZ)).get(3, TimeUnit.SECONDS);
+                } catch (java.util.concurrent.TimeoutException slow) {
+                    ServerLoad.readWasSlow();
+                    throw slow;
+                }
                 if (opt.isEmpty()) continue;
                 NbtCompound nbt = opt.get();
                 String status = nbt.getString("Status");

@@ -75,7 +75,7 @@ final class ChunkExport {
         long now = System.currentTimeMillis();
         Cached c = CACHE.get(key);
         if (c != null && now - c.at < (c.live ? 3_000 : 60_000)) return c.gz.length == 0 ? null : c.gz;
-        if (!allow()) {
+        if (ServerLoad.busy() || !allow()) {
             if (c != null) return c.gz.length == 0 ? null : c.gz;
             throw new Busy();
         }
@@ -180,8 +180,14 @@ final class ChunkExport {
 
     /** Web thread: reads a chunk that isn't loaded straight from the region file. */
     private static Raw fromSaved(ServerWorld world, int cx, int cz) throws Exception {
-        Optional<NbtCompound> opt = world.getChunkManager().threadedAnvilChunkStorage
-                .getNbt(new ChunkPos(cx, cz)).get(5, TimeUnit.SECONDS);
+        if (!ServerLoad.takeReads(1)) throw new Busy(); // shares the server's chunk queue with players: rationed
+        Optional<NbtCompound> opt;
+        try {
+            opt = world.getChunkManager().threadedAnvilChunkStorage.getNbt(new ChunkPos(cx, cz)).get(3, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException slow) {
+            ServerLoad.readWasSlow();
+            throw new Busy();
+        }
         if (opt.isEmpty()) return null;
         NbtCompound nbt = opt.get();
         String status = nbt.getString("Status");
