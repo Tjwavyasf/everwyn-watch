@@ -2,6 +2,12 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## Claude connector — 2026-12-04 (branch `everwyn-app`, no mod change)
+Owner's request: control the server from Claude (the app wasn't reachable because it isn't https).
+- New folder `claude-connector/`: `worker.js` is a Cloudflare Worker that is an MCP server for Claude custom connectors. It calls the app's existing API (`/api/state`, `/api/events`, `/api/inventory`, `/api/whitelist`, `/api/action`) with its own staff login token (`X-Watch-Device: claude-connector`, so the device lock is fine). Tools: `server_status`, `recent_activity`, `player_inventory`, `whitelist`, `run_action`. Login, settings and modpack actions are blocked in the Worker (`DEFAULT_BLOCKED`, or a `BLOCKED` variable); the login's role still applies, and kill/smite stay owner-only. The link is protected by a secret path (`/mcp/<CONNECTOR_KEY>`).
+- `claude-connector/README.md`: owner's setup steps, including giving the app an https address through Cloudflare (proxied DNS record + Origin Rule port rewrite + SSL Flexible).
+- No server restart and no jar change needed. Tested against the mock server (initialize, tools/list, status, an action, a blocked action, wrong key). Not tested on Cloudflare or with the real server.
+
 ## 2.11.0 — 2026-12-03 (branch `everwyn-app`)
 Owner's request: "draw out kingdom territories and it shows up on the map for everyone, any color, and in the middle it shows the flag, color and name".
 - **Kingdom territories** (`Territories`, new file `config/everwyn-watch-territories.json`; existing files unchanged). Each one has a name (up to 40 letters), any color (`#rrggbb`), the world, the border corners (3 to 400 x/z points), an optional flag picture (PNG or JPEG data URL, at most 80 KB) and an optional "about this kingdom" note. At most 100 territories.
