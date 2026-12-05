@@ -72,10 +72,8 @@ public final class StaffLimits {
         StaffLimits l = instance;
         if (l == null || name == null) return false;
         for (String n : l.s.cfg.limitedStaff) if (n.equalsIgnoreCase(name)) return true;
-        // moderator app logins named after their Minecraft name are limited in game too
-        for (WatchConfig.AccountEntry a : l.s.cfg.accounts)
-            if (a.name != null && a.name.equalsIgnoreCase(name) && Accounts.role(a.role) == Accounts.Role.HELPER) return true;
-        return false;
+        // moderator app logins are limited in game too (matched by their Minecraft name)
+        return l.s.accounts.moderatorFor(name) != null;
     }
 
     private int limit(Kind k) {
@@ -218,6 +216,12 @@ public final class StaffLimits {
                 l.s.accounts.record(who, "staff_kill", "tried to kill or hurt with a command: /" + command);
                 return true;
             }
+            String need = l.missingPermission(p.getGameProfile().getName(), parse, command);
+            if (need != null) {
+                p.sendMessage(Text.literal("Your staff permissions don't include /" + need + ". The owner can turn it on in the Everwyn App (Staff logins → What they can do).").formatted(Formatting.RED), false);
+                l.s.accounts.record(who, "staff_command", "tried a command they aren't allowed: /" + command);
+                return true;
+            }
             Kind k = classify(command);
             if (k == null) return false;
             if (k == Kind.CREATIVE && targetsSomeoneElse(command, name)) {
@@ -241,6 +245,53 @@ public final class StaffLimits {
         }
     }
 
+    /**
+     * In game, a moderator may use what every player may use, plus the operator commands that match the actions the
+     * owner ticked for them in the app. Everything else (op, stop, fill, gamerule, execute...) is blocked.
+     * Returns null if allowed, else the command name to show.
+     */
+    String missingPermission(String player, ParseResults<ServerCommandSource> parse, String command) {
+        ServerCommandSource everyone = parse.getContext().getSource().withLevel(0);
+        boolean normal = true;
+        for (var n : parse.getContext().getNodes()) {
+            if (!n.getNode().canUse(everyone)) { normal = false; break; }
+        }
+        if (normal) return null;
+        String[] t = command.trim().replaceFirst("^/", "").toLowerCase(Locale.ROOT).split("\\s+");
+        String cmd = t[0].contains(":") ? t[0].substring(t[0].indexOf(':') + 1) : t[0];
+        String sub = t.length > 1 ? t[1] : "";
+        WatchConfig.AccountEntry login = s.accounts.moderatorFor(player);
+        Set<String> can = login != null ? s.accounts.helperActions(login.name) : Accounts.HELPER_ACTIONS;
+        Set<String> needs = commandActions(cmd, sub);
+        if (needs != null) for (String a : needs) if (can.contains(a)) return null;
+        return cmd;
+    }
+
+    /** The app actions that allow an operator command (any one of them is enough), or null = never for moderators. */
+    static Set<String> commandActions(String cmd, String sub) {
+        if (GAMEMODE.contains(cmd)) return Set.of("gamemode");
+        if (TELEPORT.contains(cmd)) return Set.of("tp_to_player", "tp_coords");
+        return switch (cmd) {
+            case "kick" -> Set.of("kick");
+            case "ban", "ban-ip" -> Set.of("ban");
+            case "pardon", "pardon-ip", "unban" -> Set.of("unban");
+            case "banlist" -> Set.of("ban", "unban");
+            case "whitelist" -> sub.equals("remove") || sub.equals("list") ? Set.of("unwhitelist") : null;
+            case "give", "item" -> Set.of("give");
+            case "clear" -> Set.of("clear_inventory");
+            case "effect" -> sub.equals("clear") ? Set.of("clear_effects") : Set.of("heal");
+            case "heal" -> Set.of("heal");
+            case "feed" -> Set.of("feed");
+            case "time" -> Set.of("time");
+            case "weather" -> Set.of("weather");
+            case "summon" -> Set.of("spawn_mob");
+            case "say", "tellraw", "title" -> Set.of("broadcast");
+            case "spawn" -> Set.of("to_spawn");
+            case "ledger", "lg" -> sub.equals("rollback") || sub.equals("restore") ? Set.of("ledger_rollback") : Set.of("kick", "ban", "ledger_rollback", "unwhitelist"); // looking things up: any staff
+            default -> null;
+        };
+    }
+
     /** App: kind of a moderator action, or null if it isn't limited. */
     static Kind kindOf(JsonObject req) {
         String a = req.has("action") ? req.get("action").getAsString() : "";
@@ -257,8 +308,10 @@ public final class StaffLimits {
         Kind k = kindOf(req);
         if (k == null) return null;
         String target = req.has("player") ? req.get("player").getAsString() : "";
-        if (!target.equalsIgnoreCase(login))
-            return "Moderators can only change their own game mode or move themselves. Ask the owner to name your login after your Minecraft name (" + login + " doesn't match " + target + ").";
+        String mc = s.accounts.mcName(login);
+        if (!target.equalsIgnoreCase(mc))
+            return "Moderators can only change their own game mode or move themselves. Ask the owner to put your Minecraft name on your login (Staff logins → What they can do). Right now it's " + mc + ".";
+        login = mc;
         if (k == Kind.CREATIVE && inCreativeTime(login)) return null;
         if (tryUse(login, k)) return null;
         return "You've used " + what(k) + " " + limit(k) + " times today. It resets at midnight.";

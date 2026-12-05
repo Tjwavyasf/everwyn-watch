@@ -144,8 +144,25 @@ final class Accounts {
         return me;
     }
 
+    /** The moderator login that belongs to this Minecraft player (by their Minecraft name, else the login name), or null. */
+    synchronized WatchConfig.AccountEntry moderatorFor(String player) {
+        if (player == null) return null;
+        for (WatchConfig.AccountEntry e : cfg.accounts)
+            if (role(e.role) == Role.HELPER && e.mc != null && e.mc.equalsIgnoreCase(player)) return e;
+        for (WatchConfig.AccountEntry e : cfg.accounts)
+            if (role(e.role) == Role.HELPER && (e.mc == null || e.mc.isBlank()) && e.name != null && e.name.equalsIgnoreCase(player)) return e;
+        return null;
+    }
+
+    /** A moderator login's Minecraft name. */
+    synchronized String mcName(String login) {
+        for (WatchConfig.AccountEntry e : cfg.accounts)
+            if (e.name.equalsIgnoreCase(login)) return e.mc != null && !e.mc.isBlank() ? e.mc : e.name;
+        return login;
+    }
+
     /** Owner: sets which actions a moderator login may use. */
-    synchronized String setPerms(String name, JsonArray actions) {
+    synchronized String setPerms(String name, JsonArray actions, String mc) {
         for (WatchConfig.AccountEntry e : cfg.accounts) {
             if (!e.name.equalsIgnoreCase(name)) continue;
             if (role(e.role) != Role.HELPER) throw new IllegalArgumentException(e.name + " isn't a moderator. Admins can already do everything, viewers can only look.");
@@ -156,6 +173,11 @@ final class Accounts {
             }
             java.util.Collections.sort(list);
             e.allow = list;
+            if (mc != null) {
+                mc = mc.trim();
+                if (!mc.isEmpty() && !mc.matches("[A-Za-z0-9_]{3,16}")) throw new IllegalArgumentException("That isn't a Minecraft name");
+                e.mc = mc.isEmpty() || mc.equalsIgnoreCase(e.name) ? null : mc;
+            }
             cfg.save();
             return e.name + " can now use " + list.size() + " moderator action" + (list.size() == 1 ? "" : "s");
         }
@@ -213,6 +235,7 @@ final class Accounts {
             o.addProperty("created", a.created);
             o.addProperty("locked", a.device != null && !a.device.isEmpty());
             if (role(a.role) == Role.HELPER) {
+                o.addProperty("mc", a.mc != null && !a.mc.isBlank() ? a.mc : a.name);
                 JsonArray allow = new JsonArray();
                 helperActions(a.name).forEach(allow::add);
                 o.add("allow", allow);

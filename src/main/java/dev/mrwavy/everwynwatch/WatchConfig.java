@@ -135,6 +135,8 @@ public class WatchConfig {
         public long created;
         /** Moderators only: the app actions the owner allowed this login. Missing = the standard moderator set. */
         public java.util.List<String> allow;
+        /** Moderators only: their Minecraft name, so their ticked actions also limit their commands in game. Missing = the login name. */
+        public String mc;
     }
 
     private transient Path path;

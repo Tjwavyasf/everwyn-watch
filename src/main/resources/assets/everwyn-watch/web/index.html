@@ -3275,7 +3275,9 @@ document.addEventListener("click", async e => {
   const name = b.dataset.permacc, acc = (accountsData?.accounts || []).find(a => a.name === name);
   const have = new Set(acc?.allow || []);
   let i = 0;
-  const html = `<p class="hint">Tick what ${esc(name)} may do. They can always watch the map and players and check who broke, placed or took things. Killing, smiting and managing logins stay yours only. Everything they do shows in the activity log.</p>`
+  const html = `<p class="hint">Tick what ${esc(name)} may do. They can always watch the map and players and check who broke, placed or took things. Killing, smiting and managing logins stay yours only. Everything they do shows in the activity log.</p>
+    <p class="hint">These also count <b>in the game</b>: even if they're opped, they can only use the commands that match what's ticked (for example /give needs "Give items"). Other op commands (like /op, /fill, /gamerule, /execute) are blocked for them.</p>
+    <div class="field"><label>Their Minecraft name</label><input name="mc" value="${esc(acc?.mc || name)}" maxlength="16" placeholder="Exact Minecraft name"></div>`
     + MOD_PERMS.map(([group, rows]) => `<div class="fgroup"><div class="gh">${esc(group)}</div>${rows.map(([label, acts]) =>
       `<label class="check"><input type="checkbox" name="p${i++}" value="${esc(acts.join(","))}"${acts.every(a => have.has(a)) ? " checked" : ""}> ${esc(label)}</label>`).join("")}</div>`).join("");
   const v = await formDialog(`What can ${name} do?`, html, "Save", f => {
@@ -3283,8 +3285,9 @@ document.addEventListener("click", async e => {
     f.querySelectorAll("[data-pall]").forEach(x => x.onclick = () => f.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = x.dataset.pall === "1"));
   });
   if (!v) return;
+  const mc = String(v.mc || "").trim(); delete v.mc;
   const actions = Object.values(v).flatMap(s => String(s).split(",")).filter(Boolean);
-  if (await action({ action: "account_perms", name, actions })) loadAccounts();
+  if (await action({ action: "account_perms", name, actions, mc })) loadAccounts();
 });
 async function addLogin() {
   const v = await ask("Add a login", [{ name: "name", label: "Who is it for?", placeholder: "Their name" },

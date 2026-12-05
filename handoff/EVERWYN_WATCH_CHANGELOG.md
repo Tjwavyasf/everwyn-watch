@@ -2,6 +2,12 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.14.1 — 2026-12-05 (branch `everwyn-app`)
+Owner's report: moderators could still do anything even after unticking boxes and saving. The app already checked the boxes for app buttons; the gap was in the game (opped moderators could type any command).
+- **The ticked boxes now also limit moderators' commands in game.** For a moderator (matched by Minecraft name), a command every player may use still works; an operator command only works if it matches a ticked action (`StaffLimits.commandActions`: /gamemode→gamemode, /tp→teleport, /give→give, /kick, /ban, /pardon, /whitelist remove, /clear, /effect, /time, /weather, /summon, /say, /ledger rollback...). Everything else (op, deop, stop, fill, setblock, gamerule, execute, ...) is blocked for them and logged as `staff_command` in the activity log. Daily creative/teleport counts still apply on top.
+- New optional field `mc` on `accounts` entries (additive): the moderator's Minecraft name when the login has a different name. Set in Staff logins → What they can do → "Their Minecraft name". `account_perms` takes `mc`.
+- Tested: build; app syntax. Not tested on the real server.
+
 ## 2.14.0 — 2026-12-05 (branch `everwyn-app`)
 Owner's request: undo stealing, and a jail where people can join but can't do anything and can't move.
 - **Jail** (`Jail`, `config/everwyn-watch-jail.json`): actions `jail {player, text?, hours?}` (works for offline players: starts when they join), `unjail {player}`, `jail_spot {dim,x,y,z}` / `{player}` (where they stand) / `{clear:true}`. A jailed player is held at the jail spot (or frozen where they stood if no spot), put in adventure mode, can't break/place/use/attack (Fabric callbacks), can't be hurt or hurt others, and can't use commands except msg/tell/w/r/me/calling (`CommandLimitMixin`). Timed jail lets them out by itself. When let out they get their game mode back and return to where they were jailed. `/api/state` has `jail {spot?, jailed[]}`. App: Jail / Let out buttons on the player page (online and offline), Jail card on the Server tab (list, Let out, Set jail spot).
