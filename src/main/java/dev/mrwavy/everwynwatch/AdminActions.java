@@ -81,6 +81,7 @@ final class AdminActions {
             }
             case "account_role" -> s.accounts.setRole(str(req, "name"), str(req, "role"));
             case "account_reset_device" -> s.accounts.resetDevice(str(req, "name"));
+            case "account_perms" -> s.accounts.setPerms(str(req, "name"), req.has("actions") && req.get("actions").isJsonArray() ? req.getAsJsonArray("actions") : new com.google.gson.JsonArray());
             case "clear_items" -> {
                 Integer cx = req.has("cx") ? (int) num(req, "cx") : null, cz = req.has("cz") ? (int) num(req, "cz") : null;
                 int n = PerfMonitor.clearItems(server, req.has("dim") ? str(req, "dim") : null, cx, cz);

@@ -157,7 +157,7 @@ public final class WebServer {
             }
             case "/api/state" -> {
                 String state = s.snapshotter.json();
-                sendJson(ex, 200, "{\"me\":" + Accounts.describe(me) + "," + state.substring(1));
+                sendJson(ex, 200, "{\"me\":" + s.accounts.describe(me) + "," + state.substring(1));
             }
             case "/api/deaths" -> sendJson(ex, 200, onServer(() -> s.vault.summaries().toString(), 5));
             case "/api/death" -> {
@@ -533,7 +533,7 @@ public final class WebServer {
                 byte[] body = ex.getRequestBody().readNBytes(400_000); // room for a territory flag picture
                 JsonObject req = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
                 String action = req.has("action") ? req.get("action").getAsString() : "";
-                if (!Accounts.allowed(me.role(), action)) {
+                if (!s.accounts.allowed(me, action)) {
                     sendJson(ex, 403, error("Your login (" + me.role().name().toLowerCase() + ") can't do that"));
                     return;
                 }

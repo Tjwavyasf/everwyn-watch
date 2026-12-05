@@ -133,6 +133,8 @@ public class WatchConfig {
         public String lastBlockedIp;
         public String role;
         public long created;
+        /** Moderators only: the app actions the owner allowed this login. Missing = the standard moderator set. */
+        public java.util.List<String> allow;
     }
 
     private transient Path path;

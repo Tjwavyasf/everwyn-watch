@@ -33,7 +33,17 @@ final class Accounts {
      * (except managing logins: owner only).
      */
     static final Set<String> HELPER_ACTIONS = Set.of("kick", "unwhitelist", "gamemode", "tp_to_player", "tp_coords", "to_spawn");
-    static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "account_role", "account_reset_device", "admin_name", "pack_undo", "kill", "smite");
+    static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "account_role", "account_reset_device", "account_perms", "admin_name", "pack_undo", "kill", "smite");
+    /** What the owner may switch on for a moderator, login by login (the checkboxes in the app). */
+    static final Set<String> GRANTABLE = Set.of(
+            "kick", "ban", "unban", "unwhitelist", "message", "broadcast", "heal", "feed", "clear_effects", "gamemode",
+            "tp_to_player", "tp_coords", "to_spawn", "give", "clear_inventory", "inv_move", "inv_give_to", "inv_delete", "restore_death",
+            "time", "weather", "clear_hostiles", "clear_all_hostiles", "clear_items", "spawn_mob", "tame_entity", "remove_entity",
+            "package", "wave_create", "wave_cancel", "waypoint_add", "waypoint_delete", "waypoint_share", "territory_save", "territory_delete",
+            "schematic_place", "schematic_undo", "ledger_rollback",
+            "lore_post", "lore_war", "lore_end_war", "lore_heart", "lore_calm",
+            "story_start", "story_edit", "story_end", "story_calling_save", "story_calling_delete", "story_calling_move", "story_send", "story_cancel", "story_clear_used",
+            "schedule_add", "schedule_remove", "schedule_run", "alert_trust", "alert_untrust");
 
     private final WatchConfig cfg;
     private final Path auditFile;
@@ -102,24 +112,54 @@ final class Accounts {
         throw new IllegalArgumentException("No login called " + name);
     }
 
-    static boolean allowed(Role role, String action) {
-        if (OWNER_ONLY.contains(action)) return role == Role.OWNER;
-        return switch (role) {
+    boolean allowed(Account a, String action) {
+        if (OWNER_ONLY.contains(action)) return a.role() == Role.OWNER;
+        return switch (a.role()) {
             case OWNER, ADMIN -> true;
-            case HELPER -> HELPER_ACTIONS.contains(action);
+            case HELPER -> helperActions(a.name()).contains(action);
             case VIEWER -> false;
         };
     }
 
-    static JsonObject describe(Account a) {
+    /** A moderator's actions: what the owner ticked for them, or the standard set. */
+    synchronized Set<String> helperActions(String name) {
+        for (WatchConfig.AccountEntry e : cfg.accounts) {
+            if (!e.name.equalsIgnoreCase(name)) continue;
+            if (e.allow == null) return HELPER_ACTIONS;
+            Set<String> s = new java.util.TreeSet<>();
+            for (String x : e.allow) if (GRANTABLE.contains(x)) s.add(x);
+            return s;
+        }
+        return HELPER_ACTIONS;
+    }
+
+    JsonObject describe(Account a) {
         JsonObject me = new JsonObject();
         me.addProperty("name", a.name());
         me.addProperty("role", a.role().name().toLowerCase(Locale.ROOT));
         JsonArray can = new JsonArray();
         if (a.role() == Role.OWNER || a.role() == Role.ADMIN) can.add("*");
-        else if (a.role() == Role.HELPER) HELPER_ACTIONS.forEach(can::add);
+        else if (a.role() == Role.HELPER) helperActions(a.name()).forEach(can::add);
         me.add("can", can);
         return me;
+    }
+
+    /** Owner: sets which actions a moderator login may use. */
+    synchronized String setPerms(String name, JsonArray actions) {
+        for (WatchConfig.AccountEntry e : cfg.accounts) {
+            if (!e.name.equalsIgnoreCase(name)) continue;
+            if (role(e.role) != Role.HELPER) throw new IllegalArgumentException(e.name + " isn't a moderator. Admins can already do everything, viewers can only look.");
+            java.util.List<String> list = new java.util.ArrayList<>();
+            for (JsonElement el : actions) {
+                String x = el.getAsString();
+                if (GRANTABLE.contains(x) && !list.contains(x)) list.add(x);
+            }
+            java.util.Collections.sort(list);
+            e.allow = list;
+            cfg.save();
+            return e.name + " can now use " + list.size() + " moderator action" + (list.size() == 1 ? "" : "s");
+        }
+        throw new IllegalArgumentException("No login called " + name);
     }
 
     /** Creates a login and returns its token (shown once). */
@@ -172,6 +212,11 @@ final class Accounts {
             o.addProperty("role", a.role);
             o.addProperty("created", a.created);
             o.addProperty("locked", a.device != null && !a.device.isEmpty());
+            if (role(a.role) == Role.HELPER) {
+                JsonArray allow = new JsonArray();
+                helperActions(a.name).forEach(allow::add);
+                o.add("allow", allow);
+            }
             if (a.deviceSince > 0) o.addProperty("deviceSince", a.deviceSince);
             if (a.blockedTries > 0) {
                 o.addProperty("blockedTries", a.blockedTries);

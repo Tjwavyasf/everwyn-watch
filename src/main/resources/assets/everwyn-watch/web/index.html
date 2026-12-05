@@ -685,7 +685,7 @@ const store = {
 };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /** What this login is allowed to do (owner/admin: everything; helper: a few things; viewer: nothing). */
-const OWNER_ONLY_ACTS = new Set(["kill", "smite", "account_add", "account_remove", "account_role", "account_reset_device", "admin_name", "pack_undo"]);
+const OWNER_ONLY_ACTS = new Set(["kill", "smite", "account_add", "account_remove", "account_role", "account_reset_device", "account_perms", "admin_name", "pack_undo"]);
 const canDo = a => !!(state?.adminActions && state?.me && (!OWNER_ONLY_ACTS.has(a) || state.me.role === "owner") && (state.me.can.includes("*") || state.me.can.includes(a)));
 const canAll = () => canDo("*") && state.me.can.includes("*");
 const isStaff = () => !!(state?.me && state.me.role !== "viewer");
@@ -803,7 +803,7 @@ function onState() {
   const tps = state.tps ?? 20, col = tps >= 19 ? "var(--grass)" : tps >= 15 ? "var(--gold)" : "var(--red)";
   $("#tpsPill").innerHTML = `<span class="dot" style="background:${col}"></span>${tps.toFixed(1)} TPS`;
   $("#sayForm").classList.toggle("hidden", !canDo("broadcast"));
-  $("#terrBtn").classList.toggle("hidden", !canAll());
+  $("#terrBtn").classList.toggle("hidden", !canDo("territory_save"));
   renderDims(); renderChips(); renderPlayers(); renderChallenges(); renderServerTab();
   if (currentView === "server" && lastPub !== state.publicLeaderboard) { lastPub = state.publicLeaderboard; renderAdminBox(); }
   if (isStaff() && !store.get("ew_hint")) {
@@ -871,7 +871,7 @@ function renderPlayers() {
       ${avatar(b.name, 40)}
       <div class="pmain"><div class="pname">${esc(b.name)}</div>
         <div class="sub">${esc(b.reason || "No reason")} · ${b.expires ? "until " + new Date(b.expires).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "forever"}</div></div>
-      ${canAll() ? `<button class="btn small" data-unban="${esc(b.name)}">Unban</button>` : ""}
+      ${canDo("unban") ? `<button class="btn small" data-unban="${esc(b.name)}">Unban</button>` : ""}
     </div>`).join("") : `<div class="card sub">Nobody is banned.</div>`;
 }
 $("#playerList").addEventListener("click", e => { const c = e.target.closest("[data-player]"); if (c) openSheet(c.dataset.player); });
@@ -881,7 +881,7 @@ $("#banList").addEventListener("click", async e => {
     action({ action: "unban", player: b.dataset.unban });
 });
 $("#worldList").addEventListener("click", async e => {
-  const c = e.target.closest("[data-world]"); if (!c || !canAll()) return;
+  const c = e.target.closest("[data-world]"); if (!c || !(canDo("time") || canDo("weather"))) return;
   const k = await choose("Time & weather", "Changes the whole server.", [
     { key: "t:day", label: "Morning" }, { key: "t:noon", label: "Noon" }, { key: "t:night", label: "Night" },
     { key: "w:clear", label: "Clear weather", cls: "green" }, { key: "w:rain", label: "Rain" }, { key: "w:thunder", label: "Thunderstorm" }]);
@@ -1069,7 +1069,7 @@ $("#sheet").addEventListener("click", e => {
   if (lg && L) { const [dim, x, y, z] = lg.dataset.lgo.split("|"); openLedger(dim, +x, +y, +z); }
 });
 $("#sheet").addEventListener("click", async e => {
-  const ds = sheetMode === "death" && canAll() && openDeathData?.online ? e.target.closest("[data-dslot]") : null;
+  const ds = sheetMode === "death" && canDo("restore_death") && openDeathData?.online ? e.target.closest("[data-dslot]") : null;
   if (ds) {
     const i = +ds.dataset.dslot;
     if (deathPick.has(i)) { deathPick.delete(i); ds.classList.remove("picked"); } else { deathPick.add(i); ds.classList.add("picked"); }
@@ -1218,7 +1218,7 @@ const mobName = id => catalog?.mobById.get(id)?.name || id;
 /* ---------- care package + wave builder ---------- */
 const B = {};
 async function openBuilder(kind, place, scheduleMode = false) {
-  if (!canAll()) { toast("Your login can't do that"); return; }
+  if (!canDo(kind === "wave" ? "wave_create" : kind === "give" ? "give" : "package")) { toast("Your login can't do that"); return; }
   try { await loadCatalog(); }
   catch (e) { if (e.message !== "auth") toast("Couldn't load the item list"); return; }
   Object.assign(B, {
@@ -1384,7 +1384,7 @@ function challengeStatus(c) {
 }
 async function challengeMenu(c) {
   const buttons = [{ key: "map", label: "Show on map" }];
-  if (canAll()) buttons.push({ key: "cancel", label: c.state === "active" ? "Stop it now" : "Remove challenge", cls: "red" });
+  if (canDo("wave_cancel")) buttons.push({ key: "cancel", label: c.state === "active" ? "Stop it now" : "Remove challenge", cls: "red" });
   const k = await choose(c.name, `${dimName(c.dim)} · ${c.x}, ${c.y}, ${c.z}\n${challengeStatus(c)}`, buttons);
   if (k === "map") goTo(c.dim, c.x + .5, c.z + .5, 1);
   else if (k === "cancel") action({ action: "wave_cancel", id: c.id });
@@ -1469,7 +1469,7 @@ async function openDeath(id) {
   // Death slots can be tapped to pick which items to give back
   deathPick = new Set();
   const done = new Set(d.restoredSlots || []);
-  const pickable = canAll() && d.online;
+  const pickable = canDo("restore_death") && d.online;
   const ds = i => {
     const it = slots[i];
     const html = slotHtml(it);
@@ -1584,11 +1584,12 @@ const enderGrid = items => { const slots = {}; for (const it of items || []) slo
 async function mapSpotMenu(dim, x, y, z) {
   const buttons = [];
   let schem = null;
-  if (canAll()) { try { const r = await api("/api/schematic"); if (r.ok) schem = await r.json(); } catch (e) {} }
+  if (canDo("schematic_place")) { try { const r = await api("/api/schematic"); if (r.ok) schem = await r.json(); } catch (e) {} }
   if (canDo("waypoint_add")) buttons.push({ key: "wp", label: "Drop a waypoint here", cls: "green" });
   if (isStaff()) buttons.push({ key: "ledger", label: "Who changed this area? (Ledger)" }, { key: "chests", label: "Chests here: who took what" });
-  if (canAll()) buttons.push({ key: "terr", label: "Draw a kingdom territory from here" });
-  if (canAll()) { buttons.push({ key: "pkg", label: "Care package here" }); buttons.push({ key: "wave", label: "Mob wave challenge here" }); }
+  if (canDo("territory_save")) buttons.push({ key: "terr", label: "Draw a kingdom territory from here" });
+  if (canDo("package")) buttons.push({ key: "pkg", label: "Care package here" });
+  if (canDo("wave_create")) buttons.push({ key: "wave", label: "Mob wave challenge here" });
   if (isStaff()) buttons.push({ key: "chest", label: "Open the chest/container here" });
   if (canDo("spawn_mob")) buttons.push({ key: "spawn", label: "Spawn a mob here" });
   if (schem) { buttons.push({ key: "schem", label: "Place schematic here" }); if (schem.undo) buttons.push({ key: "schemUndo", label: "Undo last schematic", cls: "red" }); }
@@ -2047,7 +2048,7 @@ function renderLedger() {
       (L.player && !names.find(n => n[0] === L.player) ? [[L.player, 0]] : []).concat(names).map(([n, c]) => `<button class="chip ${L.player === n ? "on" : ""}" data-lp="${esc(n)}">${esc(n)}${c ? " · " + c : ""}</button>`).join("")}</div>`;
     if (!d.actions.length) b += `<div class="empty">No changes recorded here for that time</div>`;
     else {
-      if (canAll() && L.radius > 0) b += `<div class="actions" style="margin:10px 0"><button class="btn red" data-a="lrb" style="grid-column:1/-1">Undo ${L.player ? esc(L.player) + "'s" : "these"} changes</button></div>`;
+      if (canDo("ledger_rollback") && L.radius > 0) b += `<div class="actions" style="margin:10px 0"><button class="btn red" data-a="lrb" style="grid-column:1/-1">Undo ${L.player ? esc(L.player) + "'s" : "these"} changes</button></div>`;
       b += d.actions.map(a => {
         const obj = a.object && !/:air$/.test(a.object) ? a.object : a.oldObject;
         const isItem = a.action === "item-insert" || a.action === "item-remove";
@@ -2525,10 +2526,10 @@ function renderLore() {
   h += `<h2 class="sec">The Chronicle</h2>`;
   h += chron.length ? `<div class="card book">${bookHtml(chron, 3)}<button class="btn gold" data-lore="book" style="width:100%;margin-top:6px">Read the whole Chronicle</button></div>`
     : `<div class="card"><p class="hint" style="margin:0">The Chronicle is still blank. It writes itself as the peoples of Everwyn fight, steal, feud, answer callings and slay great beasts.</p></div>`;
-  if (canAll()) {
+  if (canDo("lore_post")) {
     h += `<h2 class="sec">Lore controls</h2><div class="card">
-      <div class="mobrow"><span class="n">Lore keeper<span class="sub" style="display:block">Writes the Chronicle and moves feuds on its own</span></span><button class="btn small ${d.enabled ? "green" : ""}" data-lore="toggle" style="width:auto;padding:0 12px">${d.enabled ? "On" : "Off"}</button></div>
-      <div class="mobrow"><span class="n">Announce in game<span class="sub" style="display:block">News shows in chat (and Discord if events are on)</span></span><button class="btn small ${d.broadcast ? "green" : ""}" data-lore="bcast" style="width:auto;padding:0 12px">${d.broadcast ? "On" : "Off"}</button></div>
+      ${canAll() ? `<div class="mobrow"><span class="n">Lore keeper<span class="sub" style="display:block">Writes the Chronicle and moves feuds on its own</span></span><button class="btn small ${d.enabled ? "green" : ""}" data-lore="toggle" style="width:auto;padding:0 12px">${d.enabled ? "On" : "Off"}</button></div>
+      <div class="mobrow"><span class="n">Announce in game<span class="sub" style="display:block">News shows in chat (and Discord if events are on)</span></span><button class="btn small ${d.broadcast ? "green" : ""}" data-lore="bcast" style="width:auto;padding:0 12px">${d.broadcast ? "On" : "Off"}</button></div>` : ""}
       <div class="actions">
         <button class="btn gold" data-lore="post" style="grid-column:1/-1">Write a Chronicle entry</button>
         ${w ? `<button class="btn red" data-lore="endwar" style="grid-column:1/-1">End the war now</button>` : `<button class="btn red" data-lore="war">Declare a war</button>`}
@@ -2590,7 +2591,7 @@ function callingGoal(c) {
   return c.goal;
 }
 function renderStory() {
-  const s = storyData || {}, ch = s.chapter, admin = canAll();
+  const s = storyData || {}, ch = s.chapter, admin = canDo("story_start");
   let h = "";
   if (ch) {
     const ends = ch.end - Date.now();
@@ -2929,12 +2930,12 @@ function renderLag() {
   const d = lagData; if (!d) return;
   let h = `<div class="note">${d.entities.toLocaleString()} entities in ${d.loadedChunks.toLocaleString()} loaded chunks. ${d.items.toLocaleString()} are dropped items.
     Most common: ${d.types.slice(0, 5).map(t => `${esc(prettyId(t.type))} ${t.count}`).join(", ")}.</div>`;
-  if (canAll() && d.items > 0) h += `<div class="actions" style="margin-bottom:10px"><button class="btn gold" data-ci="all" style="grid-column:1/-1">Remove all ${d.items.toLocaleString()} dropped items</button></div>`;
+  if (canDo("clear_items") && d.items > 0) h += `<div class="actions" style="margin-bottom:10px"><button class="btn gold" data-ci="all" style="grid-column:1/-1">Remove all ${d.items.toLocaleString()} dropped items</button></div>`;
   h += d.chunks.map((c, i) => `<div class="card">
       <div class="pname">${esc(dimName(c.dim))} near ${c.x}, ${c.z} <span class="tag">${c.count} entities</span></div>
       <div class="sub" style="white-space:normal;margin:4px 0 8px">${c.types.map(t => `${esc(prettyId(t.type))} ${t.count}`).join(" · ")}</div>
       <div class="actions"><button class="btn small" data-lgo="${i}">Show on map</button>
-      ${canAll() ? `<button class="btn small" data-ci="${i}">Clear items here</button><button class="btn small red" data-chs="${i}" style="grid-column:1/-1">Remove hostile mobs here</button>` : ""}</div></div>`).join("");
+      ${canDo("clear_items") ? `<button class="btn small" data-ci="${i}">Clear items here</button>` : ""}${canDo("clear_hostiles") ? `<button class="btn small red" data-chs="${i}" style="grid-column:1/-1">Remove hostile mobs here</button>` : ""}</div></div>`).join("");
   $("#lagOut").innerHTML = h;
 }
 $("#lagOut").addEventListener("click", async e => {
@@ -3016,7 +3017,7 @@ $("#whitelistBox").addEventListener("click", async e => {
   if (await action({ action: "unwhitelist", player: name })) refreshWhitelist();
 });
 $("#hostileActions").addEventListener("click", async e => {
-  if (!e.target.closest("#clearAllHostiles") || !canAll()) return;
+  if (!e.target.closest("#clearAllHostiles") || !canDo("clear_all_hostiles")) return;
   if (await choose("Clear hostile mobs across the server?", "Removes non-protected hostile mobs from loaded chunks in every dimension. New mobs can spawn afterward.", [{ key: "yes", label: "Clear hostile mobs", cls: "red" }]) !== "yes") return;
   if (await action({ action: "clear_all_hostiles" })) { if (lagData) $("#lagBtn").click(); }
 });
@@ -3033,9 +3034,9 @@ function renderSchedules() {
   $("#schedList").innerHTML = list.length ? list.map(j => `<div class="card">
       <div class="pname">${esc(j.name)} <span class="tag">${SCHED_LABEL[j.type] || j.type}</span></div>
       <div class="sub" style="white-space:normal">${esc(scheduleWhen(j))}${j.text ? " · “" + esc(j.text) + "”" : ""}${j.target ? " · at " + esc(j.target) : ""}${j.lastRun ? " · last ran " + ago(j.lastRun) : ""}</div>
-      ${canAll() ? `<div class="actions" style="margin-top:8px"><button class="btn small" data-srun="${esc(j.id)}">Run now</button><button class="btn small red" data-sdel="${esc(j.id)}">Delete</button></div>` : ""}
+      ${canDo("schedule_add") ? `<div class="actions" style="margin-top:8px"><button class="btn small" data-srun="${esc(j.id)}">Run now</button><button class="btn small red" data-sdel="${esc(j.id)}">Delete</button></div>` : ""}
     </div>`).join("") : `<div class="card sub" style="white-space:normal">Nothing scheduled. Set up automatic mob waves, care package drops, chat announcements or restart warnings.</div>`;
-  $("#schedAdd").innerHTML = canAll() ? `<button class="btn" data-sadd="announce">+ Announcement</button><button class="btn" data-sadd="restart">+ Restart warning</button>
+  $("#schedAdd").innerHTML = canDo("schedule_add") ? `<button class="btn" data-sadd="announce">+ Announcement</button><button class="btn" data-sadd="restart">+ Restart warning</button>
     <button class="btn" data-sadd="wave">+ Mob wave</button><button class="btn" data-sadd="package">+ Care package</button>` : "";
 }
 $("#schedList").addEventListener("click", async e => {
@@ -3109,10 +3110,10 @@ function renderAdminBox() {
   }
   if (state.me?.role === "owner") {
     const acc = accountsData?.accounts || [];
-    h += `<h2 class="sec">Staff logins</h2><p class="hint">Give helpers their own password. <b>Moderators</b> can watch the map and players, check what people broke, placed or took, kick players, take them off the whitelist, and use creative and teleport only a few times a day (see Staff limits). Nothing else. <b>Admins</b> can do everything except manage logins. <b>Viewers</b> can only look. Only you can kill or smite players. <b>One person per login:</b> each login works on the first phone or browser that uses it; anyone else is refused (and you're told). Tap <b>New device</b> if they really changed phones.</p>
+    h += `<h2 class="sec">Staff logins</h2><p class="hint">Give helpers their own password. <b>Moderators</b> can watch the map and players and check what people broke, placed or took. You choose what else each one can do with <b>What they can do</b> (new moderators start with kick, unwhitelist, and creative and teleport a few times a day on themselves). <b>Admins</b> can do everything except manage logins. <b>Viewers</b> can only look. Only you can kill or smite players. <b>One person per login:</b> each login works on the first phone or browser that uses it; anyone else is refused (and you're told). Tap <b>New device</b> if they really changed phones.</p>
       ${acc.map(a => `<div class="card prow" style="cursor:default"><div class="pmain"><div class="pname">${esc(a.name)} <span class="tag">${esc(ROLE_NAMES[a.role] || a.role)}</span></div><div class="sub">Added ${ago(a.created)} · ${a.locked ? "locked to one device" + (a.deviceSince ? " since " + new Date(a.deviceSince).toLocaleDateString() : "") : "not used yet"}</div>
         ${a.blockedTries ? `<div class="sub" style="color:var(--red)">Tried on another device ${a.blockedTries}× (last ${ago(a.lastBlocked)}). Shared login?</div>` : ""}</div>
-        <button class="btn small" data-roleacc="${esc(a.name)}" data-role="${esc(a.role)}">Change</button>${a.locked ? `<button class="btn small" data-resetdev="${esc(a.name)}">New device</button>` : ""}<button class="btn small red" data-delacc="${esc(a.name)}">Remove</button></div>`).join("")}
+        <button class="btn small" data-roleacc="${esc(a.name)}" data-role="${esc(a.role)}">Change</button>${a.role === "helper" ? `<button class="btn small gold" data-permacc="${esc(a.name)}">What they can do</button>` : ""}${a.locked ? `<button class="btn small" data-resetdev="${esc(a.name)}">New device</button>` : ""}<button class="btn small red" data-delacc="${esc(a.name)}">Remove</button></div>`).join("")}
       <div class="actions"><button class="btn green" id="addAcc" style="grid-column:1/-1">+ Add a login</button></div>`;
   }
   if (accountsData?.audit?.length) {
@@ -3124,7 +3125,7 @@ function renderAdminBox() {
   const add = $("#addAcc"); if (add) add.onclick = addLogin;
 }
 const ROLE_NAMES = { helper: "moderator", admin: "admin", viewer: "viewer" };
-const ROLE_OPTIONS = [["helper", "Moderator (watch, kick, unwhitelist, creative/teleport 2× a day on themselves)"], ["admin", "Admin (everything but logins)"], ["viewer", "Viewer (look only)"]];
+const ROLE_OPTIONS = [["helper", "Moderator (you pick what they can do)"], ["admin", "Admin (everything but logins)"], ["viewer", "Viewer (look only)"]];
 document.addEventListener("click", async e => {
   const r = e.target.closest("[data-resetdev]");
   if (!r) return;
@@ -3138,6 +3139,42 @@ document.addEventListener("click", async e => {
   const name = b.dataset.roleacc;
   const v = await ask(`What can ${name} do?`, [{ name: "role", label: "Their password stays the same", type: "select", value: b.dataset.role, options: ROLE_OPTIONS }], "Save");
   if (v && await action({ action: "account_role", name, role: v.role })) loadAccounts();
+});
+/* What each moderator can do: the owner ticks it per login. Each box switches on one or more app actions. */
+const MOD_PERMS = [
+  ["Players", [
+    ["Kick players", ["kick"]], ["Ban and unban", ["ban", "unban"]], ["Take people off the whitelist", ["unwhitelist"]],
+    ["Message players and announce in chat", ["message", "broadcast"]], ["Heal, feed and clear effects", ["heal", "feed", "clear_effects"]],
+    ["Creative / spectator (on themselves, a few times a day)", ["gamemode"]], ["Teleport (on themselves, a few times a day)", ["tp_to_player", "tp_coords", "to_spawn"]],
+    ["Give items", ["give"]], ["Edit inventories (move, give and delete items)", ["inv_move", "inv_give_to", "inv_delete"]],
+    ["Clear a player's whole inventory", ["clear_inventory"]], ["Give back items lost on death", ["restore_death"]]]],
+  ["World", [
+    ["Change time and weather", ["time", "weather"]], ["Clear hostile mobs and dropped items (lag)", ["clear_hostiles", "clear_all_hostiles", "clear_items"]],
+    ["Spawn, tame and remove mobs", ["spawn_mob", "tame_entity", "remove_entity"]], ["Care packages and mob waves", ["package", "wave_create", "wave_cancel"]],
+    ["Waypoints", ["waypoint_add", "waypoint_delete", "waypoint_share"]], ["Kingdom territories", ["territory_save", "territory_delete"]],
+    ["Place schematics", ["schematic_place", "schematic_undo"]], ["Undo griefing (Ledger rollback)", ["ledger_rollback"]]]],
+  ["Story", [
+    ["Run the story (chapters and callings)", ["story_start", "story_edit", "story_end", "story_calling_save", "story_calling_delete", "story_calling_move", "story_send", "story_cancel", "story_clear_used"]],
+    ["Lore (Chronicle posts, feuds, wars, the Heart)", ["lore_post", "lore_war", "lore_end_war", "lore_heart", "lore_calm"]]]],
+  ["Server", [
+    ["Scheduled jobs (announcements, waves, packages)", ["schedule_add", "schedule_remove", "schedule_run"]],
+    ["Mark suspicious-activity pairs as fine", ["alert_trust", "alert_untrust"]]]]];
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-permacc]");
+  if (!b) return;
+  const name = b.dataset.permacc, acc = (accountsData?.accounts || []).find(a => a.name === name);
+  const have = new Set(acc?.allow || []);
+  let i = 0;
+  const html = `<p class="hint">Tick what ${esc(name)} may do. They can always watch the map and players and check who broke, placed or took things. Killing, smiting and managing logins stay yours only. Everything they do shows in the activity log.</p>`
+    + MOD_PERMS.map(([group, rows]) => `<div class="fgroup"><div class="gh">${esc(group)}</div>${rows.map(([label, acts]) =>
+      `<label class="check"><input type="checkbox" name="p${i++}" value="${esc(acts.join(","))}"${acts.every(a => have.has(a)) ? " checked" : ""}> ${esc(label)}</label>`).join("")}</div>`).join("");
+  const v = await formDialog(`What can ${name} do?`, html, "Save", f => {
+    f.insertAdjacentHTML("afterbegin", `<div class="actions" style="margin-bottom:8px"><button type="button" class="btn small" data-pall="1">Tick all</button><button type="button" class="btn small" data-pall="0">Untick all</button></div>`);
+    f.querySelectorAll("[data-pall]").forEach(x => x.onclick = () => f.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = x.dataset.pall === "1"));
+  });
+  if (!v) return;
+  const actions = Object.values(v).flatMap(s => String(s).split(",")).filter(Boolean);
+  if (await action({ action: "account_perms", name, actions })) loadAccounts();
 });
 async function addLogin() {
   const v = await ask("Add a login", [{ name: "name", label: "Who is it for?", placeholder: "Their name" },
@@ -3296,7 +3333,7 @@ function renderServerTab() {
       <div class="stat"><div class="l">From saved world</div><div class="v">${m.savedChunks.toLocaleString()}</div></div>
     </div>${m.lastError ? `<div class="note bad">Last map problem (${ago(m.lastErrorAt)}): ${esc(m.lastError)}</div>` : ""}`;
   renderSchedules();
-  $("#hostileActions").innerHTML = canAll() ? `<button class="btn red" id="clearAllHostiles" style="grid-column:1/-1">Clear all hostile mobs</button>` : "";
+  $("#hostileActions").innerHTML = canDo("clear_all_hostiles") ? `<button class="btn red" id="clearAllHostiles" style="grid-column:1/-1">Clear all hostile mobs</button>` : "";
   if (currentView === "server") { refreshWhitelist(); loadMobGuard(); }
   const rb = $("#restartBanner");
   if (state.restartAt) { rb.classList.remove("hidden"); rb.innerHTML = `<span>Restart countdown running: <b>${Math.max(0, Math.round((state.restartAt - Date.now()) / 1000))}s</b> left</span>`; }
@@ -3440,7 +3477,7 @@ async function mobMenu(m) {
   const buttons = [];
   if (canDo("tame_entity") && m.tamable) buttons.push({ key: "tame", label: "Tame it for…", cls: "green" });
   if (canDo("tame_entity") && m.pet) buttons.push({ key: "tame", label: "Give it to someone else" });
-  if (canAll()) buttons.push({ key: "rm", label: "Remove this mob", cls: "red" });
+  if (canDo("remove_entity")) buttons.push({ key: "rm", label: "Remove this mob", cls: "red" });
   const k = await choose(mobLabel(m, t), `${label} · ${m.hp}/${m.max} health\n${m.x.toFixed(0)}, ${m.y}, ${m.z.toFixed(0)}${extra ? "\n" + extra : ""}`, buttons);
   if (k === "tame") return tameMenu(m, mobLabel(m, t));
   if (k !== "rm") return;
@@ -4038,7 +4075,7 @@ function territoryForm(t, draft) {
   });
 }
 async function territoryMenu(t) {
-  const f = terrFlag(t), admin = canAll();
+  const f = terrFlag(t), admin = canDo("territory_save");
   const a = terrArea(t.points), xs = t.points.map(p => p[0]), zs = t.points.map(p => p[1]);
   const across = Math.round(Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)));
   const [cx, cz] = terrCenter(t);
