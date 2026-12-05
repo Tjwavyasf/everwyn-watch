@@ -2,6 +2,14 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.13.0 — 2026-12-05 (branch `everwyn-app`)
+Owner's request: story callings must work without a reward or an item (that blocked the owner before).
+- Two new calling goals: **"Staff check it"** (`staff`, now the default for new callings): free text of what to do (build a shop, roleplay...), the calling runs until its deadline and staff tap **Done** (optionally naming who did it; empty = everyone it was sent to who is online) or **Failed** under "Callings happening now". **"Just the story"** (`story`): the server tells the story and it counts as done right away (reward, story effects and follow-ups still apply).
+- New action `story_judge {uid, done, players?}` (grantable to moderators under Story).
+- The reward item is clearly optional in the form ("Leave empty for none").
+- Saved story data unchanged except the new goal names.
+- Tested: build; app syntax; on the mock server: writing both kinds of calling and Done/Failed. Not tested on the real server.
+
 ## 2.12.0 — 2026-12-05 (branch `everwyn-app`)
 Owner's request: moderators need to be able to do more (before, only admins could do most things).
 - **The owner picks what each moderator can do.** Staff logins → "What they can do" on a moderator opens checkboxes in four groups (Players, World, Story, Server); each box switches on one or more app actions. Stored per login as `allow` in the config's `accounts` entries (additive; missing = the old standard set: kick, unwhitelist, gamemode, tp_to_player, tp_coords, to_spawn). New owner-only action `account_perms {name, actions}`; only actions in `Accounts.GRANTABLE` can be granted. Kill, smite, logins, modpack undo and settings (notifications, Discord, mob guard, lore keeper on/off, crash reports, public leaderboard) stay owner/admin only. Daily creative/teleport limits for moderators still apply.

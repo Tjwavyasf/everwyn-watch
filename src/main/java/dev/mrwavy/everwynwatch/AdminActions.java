@@ -62,6 +62,7 @@ final class AdminActions {
             case "story_calling_move" -> s.story.moveCalling(str(req, "id"), Story.num(req, "by", 0));
             case "story_send" -> s.story.sendNow(str(req, "id"), opt(req, "target"));
             case "story_cancel" -> s.story.cancel(str(req, "uid"));
+            case "story_judge" -> s.story.judge(str(req, "uid"), req.has("done") && req.get("done").getAsBoolean(), req.has("players") ? str(req, "players") : null);
             case "story_clear_used" -> s.story.clearUsed();
             case "lore_settings" -> {
                 if (req.has("enabled")) s.cfg.loreEnabled = req.get("enabled").getAsBoolean();

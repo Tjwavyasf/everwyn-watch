@@ -42,7 +42,7 @@ final class Accounts {
             "package", "wave_create", "wave_cancel", "waypoint_add", "waypoint_delete", "waypoint_share", "territory_save", "territory_delete",
             "schematic_place", "schematic_undo", "ledger_rollback",
             "lore_post", "lore_war", "lore_end_war", "lore_heart", "lore_calm",
-            "story_start", "story_edit", "story_end", "story_calling_save", "story_calling_delete", "story_calling_move", "story_send", "story_cancel", "story_clear_used",
+            "story_start", "story_edit", "story_end", "story_calling_save", "story_calling_delete", "story_calling_move", "story_send", "story_cancel", "story_judge", "story_clear_used",
             "schedule_add", "schedule_remove", "schedule_run", "alert_trust", "alert_untrust");
 
     private final WatchConfig cfg;

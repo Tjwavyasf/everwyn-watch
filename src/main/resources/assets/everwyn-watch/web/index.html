@@ -2563,7 +2563,7 @@ $("#loreBox").addEventListener("click", async e => {
 });
 
 /* ---------- story chapters and callings ---------- */
-const GOALS = { item: "Have or bring items", kill: "Kill mobs", pvp: "Kill players", mine: "Mine blocks", visit: "Go to a place", peace: "Keep the peace (don't kill players)" };
+const GOALS = { staff: "Staff check it (build something, roleplay…)", story: "Just the story (nothing to do)", item: "Have or bring items", kill: "Kill mobs", pvp: "Kill players", mine: "Mine blocks", visit: "Go to a place", peace: "Keep the peace (don't kill players)" };
 function targetLabel(t) {
   if (!t || t === "everyone") return "Everyone";
   if (t === "random") return "One random player";
@@ -2587,6 +2587,8 @@ function callingGoal(c) {
     case "mine": return "Mine " + n + " " + nice(th);
     case "visit": return "Go to " + c.x + ", " + c.z;
     case "peace": return "No killing players" + (th ? " of " + PEOPLES[th] : "") + " until time is up";
+    case "story": return "Just the story";
+    case "staff": return (th || "Do what the story asks") + " (staff check)";
   }
   return c.goal;
 }
@@ -2602,11 +2604,11 @@ function renderStory() {
     const cs = ch.callings || [], act = cs.filter(c => c.state === "active"), fin = cs.filter(c => c.state !== "active").reverse();
     h += `<h3 class="sec" style="margin:14px 0 4px;font-family:var(--f-head);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)">Callings happening now</h3>`;
     h += act.length ? act.map(c => {
-      const pct = c.goal === "peace" ? Math.min(100, 100 * (Date.now() - c.issued) / (c.deadline - c.issued)) : Math.min(100, 100 * (c.progress || 0) / (c.count || 1));
+      const pct = ["peace", "staff", "visit"].includes(c.goal) ? Math.min(100, 100 * (Date.now() - c.issued) / (c.deadline - c.issued)) : Math.min(100, 100 * (c.progress || 0) / (c.count || 1));
       return `<div class="calling"><div class="ct2"><b>${esc(c.title)}</b><span class="cstate active">${timeLeft(c.deadline - Date.now())} left</span></div>
-        <div class="lmeta">${esc(targetLabel(c.target))} · ${esc(callingGoal(c))}${c.goal !== "peace" && c.goal !== "visit" ? ` · ${c.progress || 0}/${c.count}` : ""}${c.generated ? " · written by the server" : ""}</div>
+        <div class="lmeta">${esc(targetLabel(c.target))} · ${esc(callingGoal(c))}${!["peace", "visit", "staff", "story"].includes(c.goal) ? ` · ${c.progress || 0}/${c.count}` : ""}${c.generated ? " · written by the server" : ""}</div>
         <div class="cbar"><i style="width:${pct}%"></i></div>
-        ${admin ? `<div class="btns" style="margin-top:6px"><button class="btn small" data-story="cancel" data-uid="${esc(c.uid)}" style="width:auto;padding:0 10px;min-height:28px;font-size:11px">Cancel</button></div>` : ""}</div>`;
+        ${admin || canDo("story_judge") ? `<div class="btns" style="margin-top:6px">${canDo("story_judge") ? `<button class="btn small green" data-story="judge" data-done="1" data-uid="${esc(c.uid)}" style="width:auto;padding:0 10px;min-height:28px;font-size:11px">Done</button><button class="btn small" data-story="judge" data-done="0" data-uid="${esc(c.uid)}" style="width:auto;padding:0 10px;min-height:28px;font-size:11px">Failed</button>` : ""}<button class="btn small" data-story="cancel" data-uid="${esc(c.uid)}" style="width:auto;padding:0 10px;min-height:28px;font-size:11px">Cancel</button></div>` : ""}</div>`;
     }).join("") : `<p class="hint" style="margin:4px 0">None right now. ${ch.online < ch.minPlayers ? `Waiting for ${ch.minPlayers} players to be on.` : "The next one comes soon."}</p>`;
     if (fin.length) {
       h += `<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Finished this chapter (${fin.filter(c => c.state === "done").length} answered, ${fin.filter(c => c.state === "failed").length} failed)</summary>
@@ -2678,7 +2680,8 @@ async function editCalling(c) {
     + fld("Send to", sel("ttype", [["everyone", "Everyone online"], ...PEOPLE_OPTS.map(([k, v]) => ["people:" + k, "Everyone of " + v]), ["random", "One random player"], ["player", "One player by name"], ["same", "Same players as the calling before (follow-ups)"]], ttype))
     + fld("Player's Minecraft name", inp("pname", target.startsWith("player:") ? target.slice(7) : "", "Name"), "", "ttype:player") + `</div>`
     + `<div class="fgroup"><div class="gh">What they have to do</div>`
-    + fld("Goal", sel("goal", Object.entries(GOALS), c?.goal || "item"))
+    + fld("Goal", sel("goal", Object.entries(GOALS), c?.goal || "staff"), "Nothing to track? Pick \"Staff check it\" (you or a moderator tap Done in the app) or \"Just the story\". A reward is optional too.")
+    + fld("What they have to do", inp("thing_staff", c?.goal === "staff" ? c.thing : "", "Build a shop with a sign at the market", "text", 'maxlength="150"'), "Shown to players. When they've done it, tap Done on the calling in the Lore tab.", "goal:staff")
     + fld("Item id", inp("thing_item", c?.goal === "item" ? c.thing : "", "minecraft:iron_ingot"), "Any item on the server, mods too (like create:brass_ingot). Checked in their inventory.", "goal:item")
     + fld("Mob id", inp("thing_kill", c?.goal === "kill" ? c.thing : "hostile", "hostile"), "\"hostile\" for any monster, or an id like minecraft:zombie or a modded mob.", "goal:kill")
     + fld("Block id", inp("thing_mine", c?.goal === "mine" ? c.thing : "", "minecraft:diamond_ore"), "", "goal:mine")
@@ -2688,9 +2691,9 @@ async function editCalling(c) {
     + `<div class="f2" data-show="goal:visit">` + fld("X", inp("x", c?.x ?? 0, "", "number")) + fld("Z", inp("z", c?.z ?? 0, "", "number")) + `</div>`
     + `<div class="f2" data-show="goal:visit">` + fld("Within (blocks)", inp("radius", c?.radius ?? 10, "", "number", 'min="2" max="500"'))
     + fld("World", sel("dim", [["minecraft:overworld", "Overworld"], ["minecraft:the_nether", "Nether"], ["minecraft:the_end", "End"]], c?.dim || "minecraft:overworld")) + `</div>`
-    + fld("Time to do it (hours)", inp("hours", c?.hours ?? 2, "2", "text", 'inputmode="decimal" pattern="[0-9.]+"'), "Like 0.5 for 30 minutes, 24 for a day.") + `</div>`
+    + `<div data-show="goal:item,goal:kill,goal:pvp,goal:mine,goal:visit,goal:peace,goal:staff">` + fld("Time to do it (hours)", inp("hours", c?.hours ?? 2, "2", "text", 'inputmode="decimal" pattern="[0-9.]+"'), "Like 0.5 for 30 minutes, 24 for a day (up to 168).") + `</div></div>`
     + `<div class="fgroup"><div class="gh">If they do it</div>`
-    + `<div class="f2">` + fld("Reward item", inp("rewardItem", c?.rewardItem, "minecraft:emerald")) + fld("How many", inp("rewardCount", c?.rewardCount ?? 0, "", "number", 'min="0" max="2304"')) + `</div>`
+    + `<div class="f2">` + fld("Reward item (optional)", inp("rewardItem", c?.rewardItem, "Leave empty for none")) + fld("How many", inp("rewardCount", c?.rewardCount ?? 0, "", "number", 'min="0" max="2304"')) + `</div>`
     + fld("XP levels", inp("rewardXp", c?.rewardXp ?? 0, "", "number", 'min="0" max="100"'))
     + fld("Lines when they do it", area("winLines", (c?.winLines || []).join("\n"), "It is done.\nThe Iron Crown will remember your names.", 3), "Leave empty for a default line.") + `</div>`
     + `<div class="fgroup"><div class="gh">If they don't</div>`
@@ -2714,7 +2717,7 @@ async function editCalling(c) {
   });
   if (!v) return;
   const goal = v.goal;
-  const thing = goal === "item" ? v.thing_item : goal === "kill" ? v.thing_kill : goal === "mine" ? v.thing_mine : goal === "pvp" || goal === "peace" ? v.thing_people : "";
+  const thing = goal === "staff" ? v.thing_staff : goal === "item" ? v.thing_item : goal === "kill" ? v.thing_kill : goal === "mine" ? v.thing_mine : goal === "pvp" || goal === "peace" ? v.thing_people : "";
   const calling = { id: c?.id || "", title: v.title, story: v.story, target: v.ttype === "player" ? "player:" + (v.pname || "").trim() : v.ttype, goal, thing,
     count: v.count, take: v.take === "1", x: v.x, z: v.z, radius: v.radius, dim: v.dim, hours: v.hours, rewardItem: v.rewardItem, rewardCount: v.rewardCount, rewardXp: v.rewardXp,
     winLines: v.winLines, loseLines: v.loseLines, heartWin: v.heartWin, heartLose: v.heartLose, feudA: v.feudA, feudB: v.feudB, feudWin: v.feudWin, feudLose: v.feudLose,
@@ -2746,6 +2749,15 @@ $("#loreBox").addEventListener("click", async e => {
     let target = t === "_" ? "" : t;
     if (t === "player") { const v = await ask("Send to one player", [{ name: "name", label: "Their Minecraft name", placeholder: "Name" }], "Send"); if (!v?.name) return; target = "player:" + v.name.trim(); }
     ok = await action({ action: "story_send", id, target });
+  } else if (k === "judge") {
+    const c = (storyData?.chapter?.callings || []).find(x => x.uid === b.dataset.uid);
+    if (b.dataset.done === "1") {
+      const v = await ask(`"${c?.title || "Calling"}" is done`, [{ name: "players", label: "Who did it? (Minecraft names, commas between)", placeholder: "Leave empty: everyone it was for who is online" }], "Mark done");
+      if (v) ok = await action({ action: "story_judge", uid: b.dataset.uid, done: true, players: v.players || "" });
+    } else {
+      const v = await choose(`Mark "${c?.title || "calling"}" as failed?`, "They hear the lines for failing, and the story changes like you wrote it.", [{ key: "y", label: "Mark failed", cls: "red" }]);
+      if (v) ok = await action({ action: "story_judge", uid: b.dataset.uid, done: false });
+    }
   } else if (k === "cancel") {
     const c = await choose("Cancel this calling?", "No reward and no change to the story.", [{ key: "y", label: "Cancel it", cls: "red" }]);
     if (c) ok = await action({ action: "story_cancel", uid: b.dataset.uid });
@@ -3154,7 +3166,7 @@ const MOD_PERMS = [
     ["Waypoints", ["waypoint_add", "waypoint_delete", "waypoint_share"]], ["Kingdom territories", ["territory_save", "territory_delete"]],
     ["Place schematics", ["schematic_place", "schematic_undo"]], ["Undo griefing (Ledger rollback)", ["ledger_rollback"]]]],
   ["Story", [
-    ["Run the story (chapters and callings)", ["story_start", "story_edit", "story_end", "story_calling_save", "story_calling_delete", "story_calling_move", "story_send", "story_cancel", "story_clear_used"]],
+    ["Run the story (chapters and callings)", ["story_start", "story_edit", "story_end", "story_calling_save", "story_calling_delete", "story_calling_move", "story_send", "story_cancel", "story_judge", "story_clear_used"]],
     ["Lore (Chronicle posts, feuds, wars, the Heart)", ["lore_post", "lore_war", "lore_end_war", "lore_heart", "lore_calm"]]]],
   ["Server", [
     ["Scheduled jobs (announcements, waves, packages)", ["schedule_add", "schedule_remove", "schedule_run"]],

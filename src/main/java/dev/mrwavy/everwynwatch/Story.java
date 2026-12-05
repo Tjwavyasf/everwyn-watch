@@ -54,7 +54,12 @@ import java.util.function.Predicate;
  * Runs on the server thread (events and tick); the web thread only reads json(). State: config/everwyn-watch-story.json.
  */
 final class Story {
-    static final Set<String> GOALS = Set.of("item", "kill", "pvp", "mine", "visit", "peace");
+    static final Set<String> GOALS = Set.of("item", "kill", "pvp", "mine", "visit", "peace", "story", "staff");
+
+    /** Goals with a number to reach (the others are just done or not). */
+    static boolean counted(String goal) {
+        return !(goal.equals("peace") || goal.equals("visit") || goal.equals("story") || goal.equals("staff"));
+    }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final long DAY = 86_400_000L, HOUR = 3_600_000L;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d").withZone(ZoneId.systemDefault());
@@ -214,6 +219,25 @@ final class Story {
                 .append(Text.literal("  · for " + targetName(tgt)).formatted(Formatting.GRAY)));
         t = narrate(who, t + 1500, str(c, "story"), Formatting.WHITE);
         t += 2000;
+        if (str(c, "goal").equals("story")) {
+            // Nothing to do: the story is told, any reward goes to whoever heard it, and the story moves on.
+            List<String> heard = onlineMatching(c);
+            c.addProperty("state", "done");
+            c.addProperty("finished", now);
+            JsonArray by = new JsonArray();
+            heard.forEach(by::add);
+            c.add("doneBy", by);
+            String reward = rewardText(c);
+            if (!reward.isEmpty()) {
+                for (String n : heard) reward(n, c);
+                say(who, t, Text.literal("  Reward: " + reward).formatted(Formatting.GREEN));
+            }
+            say(who, t, Text.literal(RULE).formatted(Formatting.GOLD));
+            effects(c, true);
+            events.add("event", null, "Story told to " + targetName(target) + ": " + str(c, "title"));
+            followUp(c, "thenWin", target, t);
+            return c;
+        }
         say(who, t, Text.literal("➤ " + goalText(c) + " · " + left(c.get("deadline").getAsLong() - now) + " to do it").formatted(Formatting.WHITE)
                 .append(Text.literal(rewardText(c).isEmpty() ? "" : " · Reward: " + rewardText(c)).formatted(Formatting.GREEN))
                 .append(Text.literal("  (type /calling to check)").formatted(Formatting.GRAY)));
@@ -495,7 +519,7 @@ final class Story {
             MutableText t = Text.literal(str(c, "title")).formatted(Formatting.YELLOW, Formatting.BOLD)
                     .append(Text.literal(" (for " + targetName(str(c, "target")) + ")").formatted(Formatting.GRAY));
             out.add(t);
-            String prog = str(c, "goal").equals("peace") || str(c, "goal").equals("visit") ? "" : " · " + c.get("progress").getAsInt() + "/" + num(c, "count", 1);
+            String prog = !counted(str(c, "goal")) ? "" : " · " + c.get("progress").getAsInt() + "/" + num(c, "count", 1);
             out.add(Text.literal("  ➤ " + goalText(c) + prog + " · " + left(c.get("deadline").getAsLong() - now) + " left").formatted(Formatting.WHITE));
             if (!rewardText(c).isEmpty()) out.add(Text.literal("  Reward: " + rewardText(c)).formatted(Formatting.GREEN));
         }
@@ -725,7 +749,7 @@ final class Story {
             b.append("- Day ").append(num(c, "day", 1)).append(", \"").append(str(c, "title")).append("\" for ").append(targetName(str(c, "target")))
                     .append(bool(c, "generated") ? " [written by the server]" : "").append(c.has("after") ? " [follow-up]" : "").append('\n');
             b.append("    ").append(goalText(c));
-            if (!str(c, "goal").equals("peace") && !str(c, "goal").equals("visit")) b.append(" (got ").append(c.get("progress").getAsInt()).append('/').append(num(c, "count", 1)).append(')');
+            if (counted(str(c, "goal"))) b.append(" (got ").append(c.get("progress").getAsInt()).append('/').append(num(c, "count", 1)).append(')');
             b.append(" -> ").append(st).append('\n');
             JsonObject h = c.getAsJsonObject("helpers");
             if (h != null && h.size() > 1) {
@@ -946,6 +970,10 @@ final class Story {
                 if (!thing.isEmpty() && p == null) throw new IllegalArgumentException("Pick a people, or leave it empty for anyone");
                 thing = p == null ? "" : p.name();
             }
+            case "staff" -> {
+                thing = str(in, "thing").replaceAll("\\p{Cntrl}", " ").trim();
+                if (thing.length() > 150) thing = thing.substring(0, 150);
+            }
             default -> thing = "";
         }
         d.addProperty("thing", thing);
@@ -1033,6 +1061,25 @@ final class Story {
     }
 
     /** The owner cancels a live calling (no reward, no lore change). */
+    /** Staff decide a "staff" calling (or any running calling): done (reward to the named players, or everyone it was for who is online) or failed. */
+    synchronized String judge(String uid, boolean done, String players) {
+        if (chapter == null) throw new IllegalArgumentException("No chapter is running");
+        for (JsonObject c : active()) if (str(c, "uid").equals(uid)) {
+            if (done) {
+                List<String> who = new ArrayList<>();
+                if (players != null) for (String n : players.split("[,\\s]+")) if (n.matches("[A-Za-z0-9_]{3,16}")) who.add(n);
+                if (who.isEmpty()) who = onlineMatching(c);
+                succeed(c, who);
+                save();
+                return "Marked \"" + str(c, "title") + "\" as done" + (who.isEmpty() ? "" : " for " + String.join(", ", who));
+            }
+            fail(c, null);
+            save();
+            return "Marked \"" + str(c, "title") + "\" as failed";
+        }
+        throw new IllegalArgumentException("That calling isn't active");
+    }
+
     synchronized String cancel(String uid) {
         if (chapter == null) throw new IllegalArgumentException("No chapter is running");
         for (JsonObject c : active()) if (str(c, "uid").equals(uid)) {
@@ -1124,6 +1171,8 @@ final class Story {
             case "visit" -> "Go to " + (int) dbl(c, "x", 0) + ", " + (int) dbl(c, "z", 0)
                     + (str(c, "dim").isEmpty() || str(c, "dim").endsWith("overworld") ? "" : " in the " + LedgerBridge.dimShort(str(c, "dim")));
             case "peace" -> "Don't kill any player" + (thing.isEmpty() ? "" : " of " + Lore.parse(thing).plain()) + " until time runs out";
+            case "story" -> "Just the story";
+            case "staff" -> (thing.isEmpty() ? "Do what the story asks" : thing) + " (staff will check)";
             default -> "?";
         };
     }
@@ -1156,7 +1205,7 @@ final class Story {
 
     private void remind(JsonObject c) {
         long left = c.get("deadline").getAsLong() - System.currentTimeMillis();
-        String prog = str(c, "goal").equals("peace") || str(c, "goal").equals("visit") ? "" : " (" + c.get("progress").getAsInt() + "/" + num(c, "count", 1) + ")";
+        String prog = !counted(str(c, "goal")) ? "" : " (" + c.get("progress").getAsInt() + "/" + num(c, "count", 1) + ")";
         say(p -> targets(str(c, "target"), p), 0, Text.literal("⌛ " + str(c, "title") + ": " + left(left) + " left" + prog + ". " + goalText(c) + ".").formatted(Formatting.GOLD));
     }
 
