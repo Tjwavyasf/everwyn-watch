@@ -27,5 +27,7 @@ final class Services {
     Story story;
     AdvancementWatch advancements;
     CrashReports crashes;
+    Jail jail;
+    ChestLog chestLog;
     final SchematicPlacer schematics = new SchematicPlacer();
 }

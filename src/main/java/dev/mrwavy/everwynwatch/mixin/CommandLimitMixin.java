@@ -17,6 +17,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class CommandLimitMixin {
     @Inject(method = "execute(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)I", at = @At("HEAD"), cancellable = true)
     private void everwyn$staffLimits(ParseResults<ServerCommandSource> parse, String command, CallbackInfoReturnable<Integer> cir) {
+        if (parse != null && parse.getContext().getSource().getPlayer() != null && dev.mrwavy.everwynwatch.Jail.blocksCommand(parse.getContext().getSource().getPlayer(), command)) {
+            cir.setReturnValue(0);
+            return;
+        }
         if (StaffLimits.blocked(parse, command)) {
             cir.setReturnValue(0);
             return;

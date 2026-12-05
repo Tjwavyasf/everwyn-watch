@@ -116,6 +116,7 @@ public final class Snapshotter {
             bans.add(b);
         }
         root.add("bans", bans);
+        if (services != null && services.jail != null) root.add("jail", services.jail.json());
 
         // Notification settings for the app's settings screen
         JsonObject n = new JsonObject();

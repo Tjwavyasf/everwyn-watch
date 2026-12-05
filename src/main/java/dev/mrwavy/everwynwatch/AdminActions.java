@@ -139,6 +139,18 @@ final class AdminActions {
             }
             case "ledger_rollback" -> s.ledger.rollback(str(req, "dim"), (int) num(req, "x"), (int) num(req, "y"), (int) num(req, "z"),
                     (int) num(req, "radius"), (int) num(req, "hours"), req.has("player") ? str(req, "player") : null);
+            case "jail" -> s.jail.jail(str(req, "player"), req.has("text") ? str(req, "text") : null, req.has("hours") ? num(req, "hours") : 0, actor);
+            case "unjail" -> s.jail.release(str(req, "player"), "let out by " + actor);
+            case "jail_spot" -> {
+                if (req.has("clear") && req.get("clear").getAsBoolean()) yield s.jail.clearSpot();
+                if (req.has("player")) {
+                    ServerPlayerEntity jp = server.getPlayerManager().getPlayer(str(req, "player"));
+                    if (jp == null) throw new IllegalArgumentException(str(req, "player") + " isn't online");
+                    yield s.jail.setSpot(jp.getWorld().getRegistryKey().getValue().toString(), jp.getX(), jp.getY(), jp.getZ());
+                }
+                yield s.jail.setSpot(str(req, "dim"), num(req, "x"), num(req, "y"), num(req, "z"));
+            }
+            case "chest_undo" -> s.chestLog.undo((long) num(req, "id"), !req.has("takeBack") || req.get("takeBack").getAsBoolean(), actor);
             case "schedule_add" -> s.scheduler.add(req);
             case "schedule_remove" -> s.scheduler.remove(str(req, "id"));
             case "schedule_run" -> s.scheduler.runNow(str(req, "id"));

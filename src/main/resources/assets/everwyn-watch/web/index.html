@@ -623,6 +623,10 @@ i.wl-green{background:#5fd38a;box-shadow:0 0 6px #5fd38a} i.wl-yellow{background
         <div id="staffBox"></div>
         <h2 class="sec">Whitelist</h2>
         <div id="whitelistBox" class="card sub">Loading…</div>
+        <h2 class="sec">Jail</h2>
+        <div id="jailBox"></div>
+        <h2 class="sec">Taken from chests</h2>
+        <div id="takesBox"></div>
         <h2 class="sec">Banned players</h2>
         <div id="banList"></div>
         <div id="adminBox"></div>
@@ -873,7 +877,93 @@ function renderPlayers() {
         <div class="sub">${esc(b.reason || "No reason")} · ${b.expires ? "until " + new Date(b.expires).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "forever"}</div></div>
       ${canDo("unban") ? `<button class="btn small" data-unban="${esc(b.name)}">Unban</button>` : ""}
     </div>`).join("") : `<div class="card sub">Nobody is banned.</div>`;
+  renderJail();
 }
+/* ---------- jail + taken from chests ---------- */
+const jailOf = name => (state?.jail?.jailed || []).find(j => j.name.toLowerCase() === String(name).toLowerCase());
+function renderJail() {
+  const box = $("#jailBox"); if (!box) return;
+  const j = state.jail || { jailed: [] };
+  let h = `<p class="hint">Jailed players can still join, but they're held in one spot, can't break, place, use or attack anything, can't be hurt and can't use commands. Jail someone from their player page.</p>`;
+  h += `<div class="card sub" style="white-space:normal">${j.spot ? `Jail spot: ${esc(dimName(j.spot.dim))} · ${j.spot.x}, ${j.spot.y}, ${j.spot.z}` : "No jail spot yet: jailed players are frozen where they stand."}</div>`;
+  h += (j.jailed || []).map(e => `<div class="card prow" style="cursor:default">${avatar(e.name, 40)}
+      <div class="pmain"><div class="pname">${esc(e.name)}</div>
+        <div class="sub">${esc(e.reason || "No reason")} · ${e.until ? "until " + new Date(e.until).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "until let out"} · by ${esc(e.by)}</div></div>
+      ${canDo("unjail") ? `<button class="btn small green" data-unjail="${esc(e.name)}">Let out</button>` : ""}</div>`).join("");
+  if (!(j.jailed || []).length) h += `<div class="card sub">Nobody is in jail.</div>`;
+  if (canDo("jail_spot")) h += `<div class="actions" style="margin-top:8px"><button class="btn gold" data-jspot>Set jail spot</button>${j.spot ? `<button class="btn" data-jspotclear>Remove jail spot</button>` : ""}</div>`;
+  box.innerHTML = h;
+  const tb = $("#takesBox");
+  if (tb) tb.innerHTML = isStaff() ? `<p class="hint">When someone takes items from a chest that's mostly filled by someone else, it's listed here (works without Ledger). Undo puts the items back and takes them off the taker if they still have them.</p>
+    <div class="actions"><button class="btn gold" data-takes style="grid-column:1/-1">See what was taken</button></div>` : "";
+}
+async function jailPlayer(name) {
+  const v = await ask(`Put ${name} in jail`, [
+    { name: "text", label: "Reason (they'll see this)", value: "Stealing" },
+    { name: "hours", label: "How long", type: "select", value: "0", options: [["0.25", "15 minutes"], ["1", "1 hour"], ["6", "6 hours"], ["24", "1 day"], ["168", "1 week"], ["0", "Until I let them out"]] },
+  ], "Jail", true);
+  if (v) await action({ action: "jail", player: name, text: v.text, hours: +v.hours });
+}
+async function unjailPlayer(name) {
+  if (await choose(`Let ${name} out of jail?`, "They go back to where they were when they were jailed.", [{ key: "yes", label: "Let out", cls: "green" }]) === "yes")
+    await action({ action: "unjail", player: name });
+}
+$("#jailBox").addEventListener("click", async e => {
+  const u = e.target.closest("[data-unjail]");
+  if (u) return unjailPlayer(u.dataset.unjail);
+  if (e.target.closest("[data-jspotclear]")) return action({ action: "jail_spot", clear: true });
+  if (e.target.closest("[data-jspot]")) {
+    const ps = state.players || [];
+    const how = await choose("Set the jail spot", "Build a small room first, then pick where its middle is.", [
+      ...(ps.length ? [{ key: "player", label: "Where a player is standing", cls: "gold" }] : []), { key: "coords", label: "Type coordinates" }]);
+    if (how === "player") {
+      const v = await ask("Where a player is standing", [{ name: "player", label: "Player", type: "select", value: ps[0].name, options: ps.map(p => [p.name, p.name]) }], "Set jail here");
+      if (v) action({ action: "jail_spot", player: v.player });
+    } else if (how === "coords") {
+      const dims = (state.worlds || []).map(w => [w.id, dimName(w.id)]);
+      const v = await ask("Jail spot", [{ name: "dim", label: "World", type: "select", value: "minecraft:overworld", options: dims },
+        { name: "x", label: "X", type: "number", value: "0" }, { name: "y", label: "Y (the floor they stand on, +1)", type: "number", value: "64" }, { name: "z", label: "Z", type: "number", value: "0" }], "Set jail");
+      if (v) action({ action: "jail_spot", dim: v.dim, x: +v.x, y: +v.y, z: +v.z });
+    }
+  }
+});
+$("#takesBox").addEventListener("click", e => { if (e.target.closest("[data-takes]")) openTakes(""); });
+let takesFor = "";
+async function openTakes(player) {
+  takesFor = player || "";
+  sheetPlayer = null; openDeathData = null;
+  openPanel(`<div class="pmain"><div class="pname">Taken from chests</div><div class="sub">${takesFor ? "Involving " + esc(takesFor) : "Newest first"}</div></div>`, `<div class="card sub">Loading…</div>`);
+  sheetMode = "takes";
+  let d;
+  try { const r = await api("/api/chest-takes?player=" + encodeURIComponent(takesFor)); d = await r.json(); if (!r.ok) d = { error: d.error || "Couldn't load it" }; }
+  catch (e) { d = { error: "Couldn't reach the server" }; }
+  if (sheetMode !== "takes") return;
+  let h = `<div class="field"><label>Only this player (taker or chest owner)</label><input id="tkFind" value="${esc(takesFor)}" placeholder="Everyone"></div>`;
+  if (d.error) h += `<div class="note bad">${esc(d.error)}</div>`;
+  else if (!d.entries.length) h += `<div class="card sub" style="white-space:normal">Nothing taken from other people's chests yet. The list starts when this version is installed.</div>`;
+  else h += d.entries.map(e => `<div class="card">
+      <div class="sub" style="color:var(--gold)">${ago(e.time)} · ${esc(e.block)}${e.owner ? " · " + esc(e.owner) + "'s chest" : ""}</div>
+      <div class="atext"><b>${esc(e.player)}</b> took:</div>
+      <div class="inv" style="margin:6px 0">${e.taken.map(it => slotHtml(it)).join("")}</div>
+      ${e.put?.length ? `<div class="sub">Put in: ${e.put.map(it => esc(it.count + " " + it.name)).join(", ")}</div>` : ""}
+      <div class="sub">${esc(dimName(e.dim))} · ${e.x}, ${e.y}, ${e.z}</div>
+      ${e.undoneBy ? `<div class="note ok">Undone by ${esc(e.undoneBy)} ${ago(e.undoneAt)}</div>`
+        : canDo("chest_undo") ? `<div class="actions" style="margin-top:6px"><button class="btn gold" data-undo="${e.id}" data-who="${esc(e.player)}">Undo</button><button class="btn" data-tkmap="${esc(e.dim)}|${e.x}|${e.z}">Show on map</button></div>`
+        : `<div class="actions" style="margin-top:6px"><button class="btn" data-tkmap="${esc(e.dim)}|${e.x}|${e.z}">Show on map</button></div>`}
+    </div>`).join("");
+  $("#sheetBody").innerHTML = h;
+}
+$("#sheet").addEventListener("change", e => { if (sheetMode === "takes" && e.target.id === "tkFind") openTakes(e.target.value.trim()); });
+$("#sheet").addEventListener("click", async e => {
+  if (sheetMode !== "takes") return;
+  const m = e.target.closest("[data-tkmap]");
+  if (m) { const [dim, x, z] = m.dataset.tkmap.split("|"); goTo(dim, +x + .5, +z + .5, 8); return; }
+  const u = e.target.closest("[data-undo]"); if (!u) return;
+  const k = await choose("Undo this?", `The items go back in the chest (anything that doesn't fit drops on top of it).`, [
+    { key: "both", label: `Put back and take them off ${u.dataset.who}`, cls: "gold" }, { key: "back", label: "Only put them back" }]);
+  if (!k) return;
+  if (await action({ action: "chest_undo", id: +u.dataset.undo, takeBack: k === "both" })) openTakes(takesFor);
+});
 $("#playerList").addEventListener("click", e => { const c = e.target.closest("[data-player]"); if (c) openSheet(c.dataset.player); });
 $("#banList").addEventListener("click", async e => {
   const b = e.target.closest("[data-unban]"); if (!b) return;
@@ -1040,11 +1130,11 @@ function renderSheet() {
   const group = (title, buttons) => { const b = buttons.join(""); return b ? `<h2 class="sec">${title}</h2><div class="actions">${b}</div>` : ""; };
   html += group("Help them", [B_("heal", "heal", "Heal", "green"), B_("feed", "feed", "Feed", "green"), B_("give", "give", "Give items", "gold"),
       B_("package", "pkg", "Care package", "gold"), B_("clear_effects", "cleareff", "Clear effects"), B_("spawn_mob", "spawnmob", "Spawn a mob / pet")]);
-  html += group("Look", [isStaff() ? B_("", "openinv", "Open inventory", "gold") : "", B_("", "achv", "Achievements", "gold"), state.voice && canAll() ? B_("", "listen", "Listen to voice", "green") : "", B_("", "deaths", "Their deaths"), isStaff() ? B_("", "ender", "Ender chest") : "", B_("", "trail", "Movement trail"), isStaff() ? B_("", "ledgerp", "What they changed") : ""]);
+  html += group("Look", [isStaff() ? B_("", "openinv", "Open inventory", "gold") : "", B_("", "achv", "Achievements", "gold"), state.voice && canAll() ? B_("", "listen", "Listen to voice", "green") : "", B_("", "deaths", "Their deaths"), isStaff() ? B_("", "ender", "Ender chest") : "", B_("", "trail", "Movement trail"), isStaff() ? B_("", "ledgerp", "What they changed") : "", isStaff() ? B_("", "takes", "Taken from chests") : ""]);
   html += `<div id="enderBox"></div>`;
   html += group("Move", [B_("", "map", "Show on map"), B_("tp_to_player", "tp", "Teleport"), B_("to_spawn", "spawn", "Send to spawn"), B_("waypoint_add", "wp", "Waypoint here")]);
   html += group("Manage", [B_("message", "msg", "Message"), B_("gamemode", "gm", "Gamemode"), B_("kick", "kick", "Kick", "red"), B_("ban", "ban", "Ban", "red"),
-      B_("kill", "kill", "Kill", "red"), B_("smite", "smite", "Smite", "red")]);
+      jailOf(p.name) ? B_("unjail", "unjail", "Let out of jail", "green") : B_("jail", "jail", "Jail", "red"), B_("kill", "kill", "Kill", "red"), B_("smite", "smite", "Smite", "red")]);
   if (canDo("clear_inventory")) html += `<div class="actions" style="margin-top:10px"><button class="btn red" data-a="clearinv" style="grid-column:1/-1">Clear inventory</button></div>`;
   const keepEnder = $("#enderBox")?.innerHTML || "";
   $("#sheetBody").innerHTML = html;
@@ -1094,6 +1184,12 @@ $("#sheet").addEventListener("click", async e => {
     case "spawnmob": { const pp = findPlayer(name); if (pp) openSpawn({ dim: pp.dim, x: Math.floor(pp.x) + 1, y: Math.floor(pp.y), z: Math.floor(pp.z), owner: name, near: name }); break; }
     case "deaths": closeSheet(); deathFilter = name; showView("deaths"); break;
     case "smite": action({ action: "smite", player: name }); break;
+    case "jail": jailPlayer(name); break;
+    case "unjail": unjailPlayer(name); break;
+    case "takes": openTakes(name); break;
+    case "pjail": jailPlayer(profileData.name); break;
+    case "punjail": unjailPlayer(profileData.name); break;
+    case "ptakes": openTakes(profileData.name); break;
     case "kill":
       if (await choose(`Kill ${name}?`, "They'll drop their items (or get a grave) like a normal death. The death vault keeps a copy.", [{ key: "yes", label: "Kill", cls: "red" }]) === "yes")
         action({ action: "kill", player: name });
@@ -2844,7 +2940,8 @@ async function openProfile(name) {
   if (d) b += `<h2 class="sec">Inventory (from their last save)</h2>${invGrids(d.items)}<h2 class="sec">Ender chest</h2>${enderGrid(d.ender)}`;
   b += `<h2 class="sec">Actions</h2><div class="actions">${isStaff() ? `<button class="btn gold" data-a="pinv" style="grid-column:1/-1">Open inventory</button>` : ""}<button class="btn gold" data-a="pachv" style="grid-column:1/-1">Achievements</button><button class="btn" data-a="pdeaths">Their deaths</button><button class="btn" data-a="ptrail">Movement trail</button>
     ${d?.x != null ? `<button class="btn" data-a="pmap">Show where they logged out</button>` : ""}
-    ${isStaff() ? `<button class="btn" data-a="pledger">What they changed</button>` : ""}
+    ${isStaff() ? `<button class="btn" data-a="pledger">What they changed</button><button class="btn" data-a="ptakes">Taken from chests</button>` : ""}
+    ${jailOf(p.name) ? (canDo("unjail") ? `<button class="btn green" data-a="punjail">Let out of jail</button>` : "") : (canDo("jail") ? `<button class="btn red" data-a="pjail">Jail</button>` : "")}
     ${canDo("ban") ? (banned ? `<button class="btn green" data-a="punban">Unban</button>` : `<button class="btn red" data-a="pban">Ban</button>`) : ""}</div>`;
   openPanel(`${avatar(p.name, 44, p.uuid)}<div class="pmain"><div class="pname">${esc(p.name)}</div><div class="sub">Offline${d?.lastSeen ? " · last seen " + ago(d.lastSeen) : ""}</div></div>`, b);
 }
@@ -3155,7 +3252,8 @@ document.addEventListener("click", async e => {
 /* What each moderator can do: the owner ticks it per login. Each box switches on one or more app actions. */
 const MOD_PERMS = [
   ["Players", [
-    ["Kick players", ["kick"]], ["Ban and unban", ["ban", "unban"]], ["Take people off the whitelist", ["unwhitelist"]],
+    ["Kick players", ["kick"]], ["Ban and unban", ["ban", "unban"]], ["Jail and let out of jail", ["jail", "unjail"]], ["Set the jail spot", ["jail_spot"]],
+    ["Undo what someone took from a chest", ["chest_undo"]], ["Take people off the whitelist", ["unwhitelist"]],
     ["Message players and announce in chat", ["message", "broadcast"]], ["Heal, feed and clear effects", ["heal", "feed", "clear_effects"]],
     ["Creative / spectator (on themselves, a few times a day)", ["gamemode"]], ["Teleport (on themselves, a few times a day)", ["tp_to_player", "tp_coords", "to_spawn"]],
     ["Give items", ["give"]], ["Edit inventories (move, give and delete items)", ["inv_move", "inv_give_to", "inv_delete"]],

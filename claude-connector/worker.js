@@ -29,6 +29,8 @@ Players (player = exact Minecraft name, must be online unless noted):
 - tp_to_player {player, target} · tp_coords {player, x, y, z, dim?} · to_spawn {player}
 - give {player, items: [{id: "minecraft:diamond", count: 10}, ...]}
 - clear_inventory {player}
+- jail {player, text?, hours?} (works offline; no hours = until let out) · unjail {player} · jail_spot {dim, x, y, z} or {player} or {clear: true}
+- chest_undo {id, takeBack?: true} (id from the app's "Taken from chests" list)
 World:
 - time {value: day|noon|night|midnight} · weather {value: clear|rain|thunder}
 - clear_hostiles {dim, cx, cz} (cx/cz = chunk coords, block/16) · clear_all_hostiles {}
@@ -40,7 +42,7 @@ World:
 - restore_death {id} (give back a saved death inventory)
 Lore & story:
 - lore_post {title, text, broadcast?} · lore_war {a, b} · lore_end_war {} · lore_heart {value} · lore_calm {}
-- story_send {id, target?} · story_cancel {uid} · story_end {}
+- story_send {id, target?} · story_cancel {uid} · story_judge {uid, done, players?} · story_end {}
 Schedules: schedule_add {...} · schedule_remove {id} · schedule_run {id}
 dim is like "minecraft:overworld", "minecraft:the_nether", "minecraft:the_end".`;
 

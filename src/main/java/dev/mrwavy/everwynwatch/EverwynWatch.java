@@ -73,6 +73,15 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             return true;
         });
 
+        // Jail: jailed players can't break, place, use or attack anything, and can't be hurt
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, be) -> !Jail.isJailed(player));
+        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) -> Jail.isJailed(player) ? net.minecraft.util.ActionResult.FAIL : net.minecraft.util.ActionResult.PASS);
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> Jail.isJailed(player) ? net.minecraft.util.ActionResult.FAIL : net.minecraft.util.ActionResult.PASS);
+        net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> Jail.isJailed(player) ? net.minecraft.util.ActionResult.FAIL : net.minecraft.util.ActionResult.PASS);
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> Jail.isJailed(player) ? net.minecraft.util.ActionResult.FAIL : net.minecraft.util.ActionResult.PASS);
+        net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> Jail.isJailed(player)
+                ? net.minecraft.util.TypedActionResult.fail(player.getStackInHand(hand)) : net.minecraft.util.TypedActionResult.pass(player.getStackInHand(hand)));
+
         // Story: mined blocks count for callings
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (s.story != null && player instanceof ServerPlayerEntity sp)
@@ -96,6 +105,7 @@ public class EverwynWatch implements DedicatedServerModInitializer {
         // Join / leave alerts
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayerEntity p = handler.getPlayer();
+            if (s.jail != null) safe("jail join", () -> s.jail.onJoin(p));
             if (s.story != null) safe("story join", () -> s.story.onJoin(p));
             String name = p.getGameProfile().getName();
             int online = server.getPlayerManager().getCurrentPlayerCount();
@@ -106,6 +116,7 @@ public class EverwynWatch implements DedicatedServerModInitializer {
                     + " (" + online + " online)", null, null);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            if (s.chestLog != null) safe("chest log leave", () -> s.chestLog.onLeave(handler.getPlayer()));
             String name = handler.getPlayer().getGameProfile().getName();
             int online = Math.max(0, server.getPlayerManager().getCurrentPlayerCount() - 1);
             Notifier.send("leave", name + " left", name + " left " + config.serverName + " (" + online + " online)", "wave");
@@ -114,6 +125,8 @@ public class EverwynWatch implements DedicatedServerModInitializer {
 
         // Limited staff can't hurt or kill players
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayerEntity jailed && Jail.isJailed(jailed)) return false;
+            if (source.getAttacker() instanceof ServerPlayerEntity a && Jail.isJailed(a)) return false;
             if (entity instanceof ServerPlayerEntity victim && source.getAttacker() instanceof ServerPlayerEntity attacker) return StaffLimits.mayHurt(attacker, victim);
             return true;
         });
@@ -205,6 +218,9 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             s.lore.start();
             s.suspicious.lore = s.lore;
             s.story = new Story(server, s.lore, s.events, configDir.resolve("everwyn-watch-story.json"));
+            s.jail = new Jail(server, s.events, configDir.resolve("everwyn-watch-jail.json"));
+            Jail.instance = s.jail;
+            s.chestLog = new ChestLog(server, configDir.resolve("everwyn-watch-chest-takes.json"));
             s.advancements = new AdvancementWatch(server, s.events, configDir.resolve("everwyn-watch-advancements.json"));
             AdvancementWatch.instance = s.advancements;
             s.boards = new Leaderboards(server, cacheDir.resolve("stats-history.json"));
@@ -247,6 +263,8 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             if (s.suspicious != null) s.suspicious.stop();
             if (s.story != null) s.story.stop();
             AdvancementWatch.instance = null;
+            Jail.instance = null;
+            if (s.chestLog != null) safe("chest log save", s.chestLog::stop);
             if (s.advancements != null) s.advancements.stop();
             s.story = null;
             if (s.lore != null) s.lore.stop();
@@ -282,6 +300,8 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             if (s.story != null) safe("story", s.story::tick);
             if (s.limits != null) safe("staff creative time", s.limits::tick);
             if (s.advancements != null) safe("advancement watch", s.advancements::tick);
+            if (s.jail != null) safe("jail", s.jail::tick);
+            if (s.chestLog != null) safe("chest log", s.chestLog::tick);
             if (++tickCounter >= Math.max(5, config.snapshotIntervalTicks)) {
                 tickCounter = 0;
                 safe("snapshot", s.snapshotter::refresh);

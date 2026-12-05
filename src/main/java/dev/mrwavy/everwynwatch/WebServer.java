@@ -446,6 +446,10 @@ public final class WebServer {
                 sendJson(ex, 200, s.ledger.containers(q.getOrDefault("dim", "minecraft:overworld"), (int) parseLong(q.get("x"), 0),
                         (int) parseLong(q.get("z"), 0), (int) parseLong(q.get("radius"), 8)).toString());
             }
+            case "/api/chest-takes" -> {
+                if (!staff) { sendJson(ex, 403, error("Only staff can see this")); return; }
+                sendJson(ex, 200, s.chestLog == null ? "{\"entries\":[]}" : s.chestLog.json(q.get("player"), (int) Math.min(500, parseLong(q.get("limit"), 200))).toString());
+            }
             case "/api/chest" -> {
                 if (!staff) { sendJson(ex, 403, error("Only staff can see chest history")); return; }
                 sendJson(ex, 200, s.ledger.chest(q.getOrDefault("dim", "minecraft:overworld"), (int) parseLong(q.get("x"), 0),
