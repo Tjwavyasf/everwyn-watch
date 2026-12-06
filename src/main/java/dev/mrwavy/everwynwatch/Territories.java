@@ -82,6 +82,12 @@ final class Territories {
             }
             t.addProperty("flagVer", System.currentTimeMillis());
         }
+        if (req.has("guild")) {
+            String g = req.get("guild").isJsonNull() ? "" : req.get("guild").getAsString().trim();
+            if (g.isEmpty()) t.remove("guild");
+            else if (g.matches("[0-9a-fA-F-]{36}")) t.addProperty("guild", g.toLowerCase());
+            else throw new IllegalArgumentException("Unknown guild");
+        }
         if (req.has("note")) {
             String note = req.get("note").getAsString().replaceAll("[\\p{Cntrl}&&[^\n]]", "").trim();
             if (note.length() > 500) note = note.substring(0, 500);

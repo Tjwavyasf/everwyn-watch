@@ -2,6 +2,17 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.16.0 — 2026-12-06 (branch `everwyn-app`)
+Owner's request: guilds, tied to FTB Teams.
+- **Guilds = FTB Teams parties** (`Guilds`, read through reflection; nothing changes when FTB Teams isn't installed). Players make and manage guilds in game with FTB Teams (Teams button / `/ftbteams party create`, invite, ranks, color, description). Checked against FTB Teams 2001.3.2 for 1.20.1 (`FTBTeamsAPI.api().getManager()`, `Team.getProperty(TeamProperties.DISPLAY_NAME/DESCRIPTION/COLOR/FREE_TO_JOIN)`, `getMembers`, `getRankForPlayer`, `arePlayersInSameTeam`).
+- `/api/state`: `guilds {installed, list[{id, name, color, description, freeToJoin, owner, members[{uuid,name,rank,online}], territories[ids]}]}`; each player gets `guild`, `guildName`, `guildColor`.
+- Territories: optional `guild` field (team id; additive) set in the territory form ("Owned by guild"). The map shows the guild's name under the territory name; the territory page says whose land it is.
+- Theft log (`ChestLog`): guildmates taking from each other's chests aren't logged (shared guild chests).
+- Story: new calling target `guild:<team id>` ("Guild: name" in Send to / Send now).
+- App: Players tab → Guilds (color, members, online count, leader, land); a guild's page lists members by rank (Leader/Officer/Member) and its land (tap = map). Guild tag on players in the list.
+- Connector: `server_status` includes guilds and jail; help lists `guild:` targets and territory `guild`. Paste `worker.js` into Cloudflare again to update (optional).
+- Tested: build; app syntax; mock server (guild list, guild page, map label). Not tested with FTB Teams on the real server.
+
 ## 2.15.0 — 2026-12-06 (branch `everwyn-app`)
 Owner's request: when someone dies and their items aren't saved, give them back automatically with "You have been blessed by the Everwyn gods".
 - `DeathVault`: 1.5 s after a death with items (keepInventory off), the server looks at the death spot. If it's loaded and there is no grave/corpse (YIGD blocks, any block or entity whose id contains grave/tomb/corpse) and no dropped item above the world's bottom within 12 blocks, the death is marked `lost` (+ `blessPending`, survives a restart for 24 h). When the player is alive again, the saved items go back into their slots (XP not given, current items moved aside), with chat "You have been blessed by the Everwyn gods." and a "Blessed" title. The record gets `blessed` (time). Void deaths with YIGD installed are left alone (YIGD may put the grave elsewhere). Unloaded spot = no blessing (no guessing, no dupes).

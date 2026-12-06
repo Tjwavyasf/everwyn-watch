@@ -135,6 +135,10 @@ final class ChestLog {
         if (taken.isEmpty()) return;
         String owner = owner(key);
         if (name.equals(owner)) return; // their own chest
+        if (owner != null && Guilds.installed()) { // a guildmate's chest counts as shared
+            var op = server.getUserCache() == null ? java.util.Optional.<com.mojang.authlib.GameProfile>empty() : server.getUserCache().findByName(owner);
+            if (op.isPresent() && Guilds.sameGuild(p.getUuid(), op.get().getId())) return;
+        }
         JsonObject e = new JsonObject();
         e.addProperty("id", nextId++);
         e.addProperty("time", System.currentTimeMillis());

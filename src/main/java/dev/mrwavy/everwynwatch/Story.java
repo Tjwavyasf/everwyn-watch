@@ -953,7 +953,8 @@ final class Story {
         String target = str(in, "target").trim();
         if (!(target.equals("everyone") || target.equals("random") || target.equals("same")
                 || (target.startsWith("people:") && Lore.parse(target.substring(7)) != null)
-                || (target.startsWith("player:") && target.length() > 7)))
+                || (target.startsWith("player:") && target.length() > 7)
+                || (target.startsWith("guild:") && target.length() > 6)))
             throw new IllegalArgumentException("Pick who gets the calling");
         if (target.startsWith("people:")) target = "people:" + Lore.parse(target.substring(7)).name();
         d.addProperty("target", target);
@@ -1141,6 +1142,10 @@ final class Story {
     private boolean targets(String target, ServerPlayerEntity p) {
         if (target.equals("everyone")) return true;
         if (target.startsWith("player:")) return target.substring(7).equalsIgnoreCase(p.getGameProfile().getName());
+        if (target.startsWith("guild:")) {
+            Guilds.Guild g = Guilds.of(p.getUuid());
+            return g != null && g.id().equals(target.substring(6));
+        }
         if (target.startsWith("people:")) {
             Lore.People pp = lore.peopleFor(p);
             return pp != null && pp.name().equals(target.substring(7));
@@ -1153,6 +1158,10 @@ final class Story {
         if (target.equals("random")) return "one random player";
         if (target.equals("same")) return "the same players";
         if (target.startsWith("player:")) return target.substring(7);
+        if (target.startsWith("guild:")) {
+            Guilds.Guild g = Guilds.cachedById(target.substring(6));
+            return g == null ? "a guild" : "the guild " + g.name();
+        }
         if (target.startsWith("people:")) {
             Lore.People p = Lore.parse(target.substring(7));
             return p == null ? target : p.display;

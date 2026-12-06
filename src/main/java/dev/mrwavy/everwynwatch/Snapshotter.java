@@ -117,6 +117,11 @@ public final class Snapshotter {
         }
         root.add("bans", bans);
         if (services != null && services.jail != null) root.add("jail", services.jail.json());
+        try {
+            root.add("guilds", Guilds.json(server, services != null ? services.territories : null));
+        } catch (Exception e) {
+            EverwynWatch.LOG.debug("Couldn't list guilds", e);
+        }
 
         // Notification settings for the app's settings screen
         JsonObject n = new JsonObject();
@@ -178,6 +183,12 @@ public final class Snapshotter {
 
         String origin = OriginsCompat.origin(p);
         if (origin != null) o.addProperty("origin", origin);
+        Guilds.Guild guild = Guilds.installed() ? Guilds.of(p.getUuid()) : null;
+        if (guild != null) {
+            o.addProperty("guild", guild.id());
+            o.addProperty("guildName", guild.name());
+            o.addProperty("guildColor", guild.color());
+        }
 
         // Every scoreboard objective the player has a score in (RPG levels, kills, etc.)
         Scoreboard sb = server.getScoreboard();

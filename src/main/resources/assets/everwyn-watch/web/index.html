@@ -565,6 +565,7 @@ i.wl-green{background:#5fd38a;box-shadow:0 0 6px #5fd38a} i.wl-yellow{background
           <button class="btn small" id="tipClose">OK</button>
         </div>
         <div id="playerList"></div>
+        <div id="guildBox"></div>
         <h2 class="sec">Waypoints</h2>
         <div id="waypointList"></div>
         <h2 class="sec">Challenges</h2>
@@ -808,7 +809,7 @@ function onState() {
   $("#tpsPill").innerHTML = `<span class="dot" style="background:${col}"></span>${tps.toFixed(1)} TPS`;
   $("#sayForm").classList.toggle("hidden", !canDo("broadcast"));
   $("#terrBtn").classList.toggle("hidden", !canDo("territory_save"));
-  renderDims(); renderChips(); renderPlayers(); renderChallenges(); renderServerTab();
+  renderDims(); renderChips(); renderPlayers(); renderGuilds(); renderChallenges(); renderServerTab();
   if (currentView === "server" && lastPub !== state.publicLeaderboard) { lastPub = state.publicLeaderboard; renderAdminBox(); }
   if (isStaff() && !store.get("ew_hint")) {
     store.set("ew_hint", "1"); $("#mapHint").classList.remove("hidden");
@@ -851,7 +852,7 @@ function renderPlayers() {
     <div class="card prow" data-player="${esc(p.name)}">
       ${avatar(p.name, 40, p.uuid)}
       <div class="pmain">
-        <div class="pname">${esc(p.name)} <span class="tag">${esc(dimName(p.dim))}</span>${p.origin ? `<span class="tag">${esc(p.origin)}</span>` : ""}${p.gamemode !== "survival" ? `<span class="tag">${esc(p.gamemode)}</span>` : ""}</div>
+        <div class="pname">${esc(p.name)} <span class="tag">${esc(dimName(p.dim))}</span>${p.origin ? `<span class="tag">${esc(p.origin)}</span>` : ""}${p.guildName ? `<span class="tag" style="color:${esc(p.guildColor || "var(--gold)")}">${esc(p.guildName)}</span>` : ""}${p.gamemode !== "survival" ? `<span class="tag">${esc(p.gamemode)}</span>` : ""}</div>
         <div class="sub">${Math.round(p.x)}, ${Math.round(p.y)}, ${Math.round(p.z)} · Lv ${p.level} · ${p.ping}ms</div>
         <div class="bar"><span style="width:${Math.max(0, Math.min(100, p.health / p.maxHealth * 100))}%"></span></div>
       </div>
@@ -965,6 +966,48 @@ $("#sheet").addEventListener("click", async e => {
   if (await action({ action: "chest_undo", id: +u.dataset.undo, takeBack: k === "both" })) openTakes(takesFor);
 });
 $("#playerList").addEventListener("click", e => { const c = e.target.closest("[data-player]"); if (c) openSheet(c.dataset.player); });
+/* ---------- guilds (FTB Teams parties) ---------- */
+const guildList = () => state?.guilds?.list || [];
+const guildById = id => guildList().find(g => g.id === id);
+const GUILD_RANK = { owner: "Leader", officer: "Officer", member: "Member" };
+function renderGuilds() {
+  const box = $("#guildBox"); if (!box || !state) return;
+  const g = state.guilds;
+  if (!g?.installed) { box.innerHTML = ""; return; }
+  const list = guildList();
+  let h = `<h2 class="sec">Guilds</h2>`;
+  if (!list.length) h += `<div class="card sub" style="white-space:normal">No guilds yet. Players make one in game with FTB Teams: press the Teams button in the inventory, or type <b>/ftbteams party create</b>, then invite friends.</div>`;
+  h += list.map(x => {
+    const on = x.members.filter(m => m.online).length;
+    return `<div class="card prow" data-guild="${esc(x.id)}">
+      <span class="wpdot" style="background:${esc(x.color)}"></span>
+      <div class="pmain"><div class="pname">${esc(x.name)}</div>
+        <div class="sub">${x.members.length} member${x.members.length === 1 ? "" : "s"} · ${on} online${x.owner ? " · led by " + esc(x.owner) : ""}${x.territories.length ? " · " + x.territories.length + " territor" + (x.territories.length === 1 ? "y" : "ies") : ""}</div></div>
+    </div>`;
+  }).join("");
+  box.innerHTML = h;
+}
+function openGuild(id) {
+  const x = guildById(id); if (!x) return;
+  const order = { owner: 0, officer: 1, member: 2 };
+  const members = [...x.members].sort((a, b) => (order[a.rank] ?? 3) - (order[b.rank] ?? 3) || (b.online - a.online) || a.name.localeCompare(b.name));
+  const lands = x.territories.map(tid => terrList().find(t => t.id === tid)).filter(Boolean);
+  let b = x.description ? `<p class="tnote">${esc(x.description)}</p>` : "";
+  b += `<div class="sub">${x.freeToJoin ? "Anyone can join" : "Invite only"} · made and managed in game with FTB Teams</div>`;
+  b += `<h2 class="sec">Members</h2>` + members.map(m => `<div class="card prow" data-gplayer="${esc(m.name)}">${avatar(m.name, 36, m.uuid)}
+      <div class="pmain"><div class="pname">${esc(m.name)}</div><div class="sub">${esc(GUILD_RANK[m.rank] || m.rank)} · ${m.online ? "online" : "offline"}</div></div></div>`).join("");
+  b += `<h2 class="sec">Land</h2>` + (lands.length ? lands.map(t => `<div class="card prow" data-gterr="${esc(t.id)}"><span class="wpdot" style="background:${esc(t.color)}"></span><div class="pmain"><div class="pname">${esc(t.name)}</div><div class="sub">${esc(dimName(t.dim))} · tap to see it on the map</div></div></div>`).join("")
+    : `<div class="card sub" style="white-space:normal">No territory yet.${canDo("territory_save") ? " Edit a territory on the map and pick this guild as its owner." : ""}</div>`);
+  openPanel(`<span class="wpdot" style="background:${esc(x.color)};width:18px;height:18px"></span><div class="pmain"><div class="pname">${esc(x.name)}</div><div class="sub">Guild · ${x.members.length} member${x.members.length === 1 ? "" : "s"}</div></div>`, b);
+  sheetMode = "guild"; sheetPlayer = null;
+}
+$("#guildBox").addEventListener("click", e => { const c = e.target.closest("[data-guild]"); if (c) openGuild(c.dataset.guild); });
+$("#sheet").addEventListener("click", e => {
+  if (sheetMode !== "guild") return;
+  const p = e.target.closest("[data-gplayer]"), t = e.target.closest("[data-gterr]");
+  if (p) { const n = p.dataset.gplayer; if (findPlayer(n)) openSheet(n); else { closeSheet(); openProfile?.(n); } }
+  if (t) { const tt = terrList().find(x => x.id === t.dataset.gterr); if (tt) { const [cx, cz] = terrCenter(tt); goTo(tt.dim, cx, cz, 1); } }
+});
 $("#banList").addEventListener("click", async e => {
   const b = e.target.closest("[data-unban]"); if (!b) return;
   if (await choose(`Unban ${b.dataset.unban}?`, "They'll be able to join again right away.", [{ key: "yes", label: "Unban", cls: "green" }]) === "yes")
@@ -2667,6 +2710,7 @@ function targetLabel(t) {
   if (t === "same") return "Same players as before";
   if (t.startsWith("people:")) return PEOPLES[t.slice(7)] || t.slice(7);
   if (t.startsWith("player:")) return t.slice(7);
+  if (t.startsWith("guild:")) return "Guild " + (guildById(t.slice(6))?.name || "(gone)");
   return t;
 }
 function timeLeft(ms) {
@@ -2769,12 +2813,12 @@ function chapterForm(ch) {
 }
 async function editCalling(c) {
   const pool = storyData?.pool || [];
-  const target = c?.target || "everyone", ttype = target.startsWith("people:") ? target : target.startsWith("player:") ? "player" : target;
+  const target = c?.target || "everyone", ttype = target.startsWith("people:") || target.startsWith("guild:") ? target : target.startsWith("player:") ? "player" : target;
   const others = [["", "Nothing"], ...pool.filter(p => p.id !== c?.id).map(p => [p.id, p.title])];
   const html = fld("Title", inp("title", c?.title, "The Iron Crown's tribute", "text", 'required maxlength="80"'))
     + fld("What the server tells them", area("story", c?.story, "One line per row. They show up in chat a few seconds apart.\nLike a narrator telling the story.", 5))
     + `<div class="fgroup"><div class="gh">Who gets it</div>`
-    + fld("Send to", sel("ttype", [["everyone", "Everyone online"], ...PEOPLE_OPTS.map(([k, v]) => ["people:" + k, "Everyone of " + v]), ["random", "One random player"], ["player", "One player by name"], ["same", "Same players as the calling before (follow-ups)"]], ttype))
+    + fld("Send to", sel("ttype", [["everyone", "Everyone online"], ...PEOPLE_OPTS.map(([k, v]) => ["people:" + k, "Everyone of " + v]), ...guildList().map(g => ["guild:" + g.id, "Guild: " + g.name]), ["random", "One random player"], ["player", "One player by name"], ["same", "Same players as the calling before (follow-ups)"]], ttype))
     + fld("Player's Minecraft name", inp("pname", target.startsWith("player:") ? target.slice(7) : "", "Name"), "", "ttype:player") + `</div>`
     + `<div class="fgroup"><div class="gh">What they have to do</div>`
     + fld("Goal", sel("goal", Object.entries(GOALS), c?.goal || "staff"), "Nothing to track? Pick \"Staff check it\" (you or a moderator tap Done in the app) or \"Just the story\". A reward is optional too.")
@@ -2841,7 +2885,7 @@ $("#loreBox").addEventListener("click", async e => {
   else if (k === "send") {
     const c = pool.find(p => p.id === id);
     const t = await choose("Send \"" + (c?.title || "") + "\" now", "Who should get it?", [{ key: "_", label: "As written (" + targetLabel(c?.target) + ")", cls: "gold" }, { key: "everyone", label: "Everyone online" },
-      ...PEOPLE_OPTS.map(([k2, v2]) => ({ key: "people:" + k2, label: "Everyone of " + v2 })), { key: "random", label: "One random player" }, { key: "player", label: "One player…" }]);
+      ...PEOPLE_OPTS.map(([k2, v2]) => ({ key: "people:" + k2, label: "Everyone of " + v2 })), ...guildList().map(g => ({ key: "guild:" + g.id, label: "Guild: " + g.name })), { key: "random", label: "One random player" }, { key: "player", label: "One player…" }]);
     if (!t) return;
     let target = t === "_" ? "" : t;
     if (t === "player") { const v = await ask("Send to one player", [{ name: "name", label: "Their Minecraft name", placeholder: "Name" }], "Send"); if (!v?.name) return; target = "player:" + v.name.trim(); }
@@ -4067,6 +4111,12 @@ function drawTerritories(left, top, s, w, h) {
     ctx.fillStyle = t.color; ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(226,189,92,.95)"; ctx.stroke();
     ctx.fillStyle = terrInk(t.color); ctx.fillText(t.name, x, ty + 1);
+    const gd = t.guild && guildById(t.guild);
+    if (gd) { // the guild that owns it, under the name
+      ctx.font = "italic 600 11px 'Alegreya Sans', Georgia, sans-serif";
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,7,16,.9)"; ctx.strokeText(gd.name, x, ty + 19);
+      ctx.fillStyle = "#e2bd5c"; ctx.fillText(gd.name, x, ty + 19);
+    }
     hitboxes.push({ x, y: y - 6, kind: "territory", ref: t });
   }
 }
@@ -4163,6 +4213,7 @@ function territoryForm(t, draft) {
   const html = fld("Kingdom name", inp("name", t?.name, "The Iron Crown", "text", 'required maxlength="40"'))
     + fld("Color", `<div class="tcolors"><input type="color" name="color" value="${esc(color)}" aria-label="Any color">${TERR_COLORS.map(c => `<button type="button" class="tsw" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`, "Tap the big square to pick any color.")
     + fld("Flag", `<div class="tflag"><div class="tprev" id="tPrev"></div><div class="tfbtns"><label class="btn small">Choose a picture<input type="file" accept="image/*" id="tFile" hidden></label><button type="button" class="btn small" id="tNoFlag">No flag</button></div></div>`, "Any picture works: a banner screenshot, a drawing, a logo.")
+    + (guildList().length ? fld("Owned by guild", sel("guild", [["", "No guild"], ...guildList().map(g => [g.id, g.name])], t?.guild || ""), "The guild's page lists this land, and the map shows the guild's name.") : "")
     + fld("About this kingdom (optional)", area("note", t?.note, "Who rules here, what they stand for…", 3));
   return formDialog(t ? "Edit territory" : "New kingdom territory", html, t ? "Save" : "Add territory", f => {
     const prev = f.querySelector("#tPrev"), col = f.querySelector('[name="color"]');
@@ -4183,6 +4234,7 @@ function territoryForm(t, draft) {
   }).then(async v => {
     if (!v) return false;
     const body = { action: "territory_save", name: v.name, color: v.color, note: v.note || "" };
+    if (guildList().length) body.guild = v.guild || "";
     if (t) body.id = t.id; else { body.dim = draft.dim; body.points = draft.pts; }
     if (flag !== undefined) body.flag = flag;
     return !!(await action(body));
@@ -4198,6 +4250,7 @@ async function territoryMenu(t) {
       <div class="tbig">${f?.url ? `<img src="${f.url}" alt="">` : `<span class="tpen"></span>`}</div>
       <div class="tname">${esc(t.name)}</div>
       <div class="tchip"><i></i>${esc(t.color)}</div>
+      ${t.guild && guildById(t.guild) ? `<div class="sub">Land of the guild <b>${esc(guildById(t.guild).name)}</b></div>` : ""}
       ${t.note ? `<p class="tnote">${esc(t.note).replace(/\n/g, "<br>")}</p>` : ""}
       <div class="sub">${esc(dimName(t.dim))} · center ${Math.round(cx)}, ${Math.round(cz)} · about ${across.toLocaleString()} blocks across · ${Math.round(a / 256).toLocaleString()} chunks</div>
       <div class="sub">${here.length ? "Inside now: " + here.map(esc).join(", ") : "Nobody inside right now"}</div>

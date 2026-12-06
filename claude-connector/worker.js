@@ -38,10 +38,11 @@ World:
 - package {name?, dim, x, y, z, items?: [{id, count}], announce?: true}: care package chest
 - wave_create {name, dim, x, y, z, radius, waves, ...} · wave_cancel {id}
 - waypoint_add {name, dim, x, y, z, color?: 0-15} · waypoint_delete {id} · waypoint_share {id, to: "all"|player}
-- territory_save {name, color: "#rrggbb", dim, points: [[x,z],...], note?} (add {id} to change one) · territory_delete {id}
+- territory_save {name, color: "#rrggbb", dim, points: [[x,z],...], note?, guild?: GUILD_ID} (add {id} to change one; guild "" = no owner) · territory_delete {id}
 - restore_death {id} (give back a saved death inventory)
 Lore & story:
 - lore_post {title, text, broadcast?} · lore_war {a, b} · lore_end_war {} · lore_heart {value} · lore_calm {}
+- story targets: everyone | random | same | people:VALEDORN|AELORIA|BRIDGEBORN|UNDERKIN | player:NAME | guild:GUILD_ID (guild ids from server_status)
 - story_send {id, target?} · story_cancel {uid} · story_judge {uid, done, players?} · story_end {}
 Schedules: schedule_add {...} · schedule_remove {id} · schedule_run {id}
 dim is like "minecraft:overworld", "minecraft:the_nether", "minecraft:the_end".`;
@@ -165,6 +166,8 @@ async function callTool(name, args, env) {
         waypoints: s.waypoints, recentDeaths: s.deaths, challenges: s.challenges,
         territories: (s.territories || []).map(t => ({ id: t.id, name: t.name, color: t.color, dim: t.dim, corners: t.points, note: t.note })),
         bans: s.bans, schedules: s.schedules, restartAt: s.restartAt,
+        guilds: (s.guilds?.list || []).map(g => ({ id: g.id, name: g.name, color: g.color, description: g.description, leader: g.owner, members: g.members.map(m => `${m.name} (${m.rank}${m.online ? ", online" : ""})`), territories: g.territories })),
+        jail: s.jail,
       };
       for (const k of ["time", "timeOfDay", "raining", "thundering"]) if (s[k] !== undefined) out[k] = s[k];
       return JSON.stringify(out);
