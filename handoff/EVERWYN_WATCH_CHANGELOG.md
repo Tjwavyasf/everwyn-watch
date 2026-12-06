@@ -2,6 +2,13 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.15.0 — 2026-12-06 (branch `everwyn-app`)
+Owner's request: when someone dies and their items aren't saved, give them back automatically with "You have been blessed by the Everwyn gods".
+- `DeathVault`: 1.5 s after a death with items (keepInventory off), the server looks at the death spot. If it's loaded and there is no grave/corpse (YIGD blocks, any block or entity whose id contains grave/tomb/corpse) and no dropped item above the world's bottom within 12 blocks, the death is marked `lost` (+ `blessPending`, survives a restart for 24 h). When the player is alive again, the saved items go back into their slots (XP not given, current items moved aside), with chat "You have been blessed by the Everwyn gods." and a "Blessed" title. The record gets `blessed` (time). Void deaths with YIGD installed are left alone (YIGD may put the grave elsewhere). Unloaded spot = no blessing (no guessing, no dupes).
+- Config `blessLostDeaths` (default true; additive) turns it off.
+- App: Deaths list shows "Blessed" / "Lost · comes back on respawn"; the death page explains a blessing.
+- Tested: build; app syntax. Not tested on the real server.
+
 ## 2.14.1 — 2026-12-05 (branch `everwyn-app`)
 Owner's report: moderators could still do anything even after unticking boxes and saving. The app already checked the boxes for app buttons; the gap was in the game (opped moderators could type any command).
 - **The ticked boxes now also limit moderators' commands in game.** For a moderator (matched by Minecraft name), a command every player may use still works; an operator command only works if it matches a ticked action (`StaffLimits.commandActions`: /gamemode→gamemode, /tp→teleport, /give→give, /kick, /ban, /pardon, /whitelist remove, /clear, /effect, /time, /weather, /summon, /say, /ledger rollback...). Everything else (op, deop, stop, fill, setblock, gamerule, execute, ...) is blocked for them and logged as `staff_command` in the activity log. Daily creative/teleport counts still apply on top.

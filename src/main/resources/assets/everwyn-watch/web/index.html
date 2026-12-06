@@ -1525,7 +1525,7 @@ function renderDeaths() {
     <div class="card prow" data-death="${esc(d.id)}">
       ${avatar(d.player, 40, d.uuid)}
       <div class="pmain">
-        <div class="pname">${esc(d.player)} ${d.restored ? `<span class="tag" style="color:var(--grass)">Restored${d.restored > 1 ? " ×" + d.restored : ""}</span>` : ""}</div>
+        <div class="pname">${esc(d.player)} ${d.blessed ? `<span class="tag" style="color:var(--gold)">Blessed</span>` : d.restored ? `<span class="tag" style="color:var(--grass)">Restored${d.restored > 1 ? " ×" + d.restored : ""}</span>` : d.lost ? `<span class="tag" style="color:var(--gold)">Lost · comes back on respawn</span>` : ""}</div>
         <div class="sub" style="white-space:normal">${esc(d.message)}</div>
         <div class="sub">${ago(d.time)} · ${d.items} stack${d.items === 1 ? "" : "s"} · Lv ${d.xp} · ${esc(dimName(d.dim))} ${d.x}, ${d.y}, ${d.z}</div>
       </div>
@@ -1552,6 +1552,7 @@ async function openDeath(id) {
       <div class="stat"><div class="l">Where</div><div class="v">${esc(dimName(d.dim))}<br>${d.x}, ${d.y}, ${d.z}</div></div>
       <div class="stat"><div class="l">Carrying</div><div class="v">${d.items} stack${d.items === 1 ? "" : "s"}<br>Lv ${d.xp}</div></div>
     </div>`;
+  if (d.blessed) h += `<div class="note ok">Nothing was left after this death (no grave, no items), so the server gave everything back by itself when they respawned (${ago(d.blessed)}): "You have been blessed by the Everwyn gods."</div>`;
   if (d.restored) h += `<div class="note warn">Already given back ${d.restored === 1 ? "once" : d.restored + " times"} (${ago(d.restoredAt)}). Doing it again gives them another copy.</div>`;
   if (d.keepInventory) h += `<div class="note warn">Keep Inventory was on when they died, so they probably kept these items.</div>`;
   if (d.source === "respawn") h += `<div class="note warn">This death didn't come through when it happened, so it was saved when they respawned, from the copy of their inventory taken just before they died.</div>`;

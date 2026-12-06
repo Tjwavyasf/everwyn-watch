@@ -68,6 +68,93 @@ final class DeathVault {
         this.cfg = cfg;
         this.file = server.getSavePath(WorldSavePath.ROOT).resolve("everwyn-watch").resolve("deaths.json");
         load();
+        long now = System.currentTimeMillis();
+        for (JsonObject d : deaths) // waiting for a blessing when the server stopped
+            if (d.has("blessPending") && now - d.get("time").getAsLong() < 24 * 3_600_000L) toBless.put(UUID.fromString(d.get("uuid").getAsString()), d.get("id").getAsString());
+    }
+
+    // ------------------------------------------------------------------ blessing: lost items come back by themselves
+
+    /** A death to look at shortly after it happened: is there a grave or dropped items, or is everything gone? */
+    private record LostCheck(String id, UUID player, String dim, int x, int y, int z, int dueTick) {}
+    private final List<LostCheck> checks = new ArrayList<>();
+    /** Player -> death id whose items come back when they're alive again. */
+    private final Map<UUID, String> toBless = new HashMap<>();
+    private int tickNo;
+    /** How long after the death to look (1.5 s: a grave is placed at once, lava burns items in a few ticks, and the items' pickup delay hasn't run out). */
+    private static final int CHECK_DELAY_TICKS = 30;
+
+    private void blessTick() {
+        tickNo++;
+        if (!checks.isEmpty()) {
+            for (LostCheck c : new ArrayList<>(checks)) {
+                if (tickNo < c.dueTick()) continue;
+                checks.remove(c);
+                try {
+                    if (lostEverything(c)) {
+                        JsonObject d = find(c.id());
+                        d.addProperty("lost", true);
+                        d.addProperty("blessPending", true);
+                        toBless.put(c.player(), c.id());
+                        save();
+                        EverwynWatch.LOG.info("Everwyn Watch: {} died and nothing was left (no grave, no items). Their items come back when they respawn.", d.get("player").getAsString());
+                    }
+                } catch (Exception e) {
+                    EverwynWatch.LOG.warn("Everwyn Watch couldn't check a death spot", e);
+                }
+            }
+        }
+        if (toBless.isEmpty() || tickNo % 10 != 0) return;
+        for (var en : new ArrayList<>(toBless.entrySet())) {
+            ServerPlayerEntity p = server.getPlayerManager().getPlayer(en.getKey());
+            if (p == null || !p.isAlive() || p.isRemoved()) continue;
+            toBless.remove(en.getKey());
+            try {
+                JsonObject d = find(en.getValue());
+                d.remove("blessPending");
+                restore(en.getValue(), false, null, true);
+                d.addProperty("blessed", System.currentTimeMillis());
+                save();
+                p.sendMessage(Text.literal("You have been blessed by the Everwyn gods.").formatted(Formatting.GOLD, Formatting.BOLD), false);
+                p.sendMessage(Text.literal("Your lost items have been returned to you.").formatted(Formatting.YELLOW), false);
+                p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket(10, 60, 20));
+                p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.TitleS2CPacket(Text.literal("Blessed").formatted(Formatting.GOLD)));
+                p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.SubtitleS2CPacket(Text.literal("by the Everwyn gods").formatted(Formatting.YELLOW)));
+                EverwynWatch.LOG.info("Everwyn Watch: gave {} back their lost items (blessed by the Everwyn gods)", p.getGameProfile().getName());
+            } catch (Exception e) {
+                EverwynWatch.LOG.warn("Everwyn Watch couldn't give back lost items", e);
+            }
+        }
+    }
+
+    /** True only if the spot is loaded and there's no grave, corpse or dropped item near it. */
+    private boolean lostEverything(LostCheck c) {
+        ServerWorld world = null;
+        for (ServerWorld w : server.getWorlds()) if (w.getRegistryKey().getValue().toString().equals(c.dim())) world = w;
+        if (world == null || !world.getChunkManager().isChunkLoaded(c.x() >> 4, c.z() >> 4)) return false; // can't tell: don't guess
+        int bottom = world.getBottomY();
+        net.minecraft.util.math.Box box = new net.minecraft.util.math.Box(c.x() - 12, bottom - 128, c.z() - 12, c.x() + 13, world.getTopY() + 16, c.z() + 13);
+        for (net.minecraft.entity.Entity e : world.getOtherEntities(null, box)) {
+            if (e instanceof net.minecraft.entity.ItemEntity && e.getY() >= bottom) return false; // items on the ground (or in the air above it)
+            String path = Registries.ENTITY_TYPE.getId(e.getType()).getPath();
+            if (path.contains("grave") || path.contains("corpse") || path.contains("tomb")) return false;
+        }
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        int y0 = Math.max(bottom, Math.min(world.getTopY() - 1, c.y()));
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                if (!world.getChunkManager().isChunkLoaded((c.x() + dx) >> 4, (c.z() + dz) >> 4)) return false;
+                for (int dy = -8; dy <= 8; dy++) {
+                    int yy = y0 + dy;
+                    if (yy < bottom || yy >= world.getTopY()) continue;
+                    Identifier id = Registries.BLOCK.getId(world.getBlockState(pos.set(c.x() + dx, yy, c.z() + dz)).getBlock());
+                    if (id.getNamespace().equals("yigd") || id.getPath().contains("grave") || id.getPath().contains("tomb")) return false;
+                }
+            }
+        }
+        // death in the void: a grave mod may have put the grave at the bottom or top of the world instead
+        if (c.y() < bottom + 2 && FabricLoader.getInstance().isModLoaded("yigd")) return false;
+        return true;
     }
 
     /** Called right before a player dies (their items are still on them). */
@@ -82,6 +169,7 @@ final class DeathVault {
 
     /** Server tick: once a second, keep a fresh copy of every living online player's inventory. */
     void tick() {
+        blessTick();
         if (++backupTicks < 20) return;
         backupTicks = 0;
         long now = System.currentTimeMillis();
@@ -207,6 +295,10 @@ final class DeathVault {
         while (deaths.size() > limit) deaths.remove(0);
         save();
         lastSaved.put(p.getUuid(), now);
+        if (!late && cfg.blessLostDeaths && d.get("items").getAsInt() > 0 && !d.get("keepInventory").getAsBoolean()) {
+            checks.add(new LostCheck(d.get("id").getAsString(), p.getUuid(), d.get("dim").getAsString(),
+                    (int) Math.floor(p.getX()), (int) Math.floor(p.getY()), (int) Math.floor(p.getZ()), tickNo + CHECK_DELAY_TICKS));
+        }
         if (late) {
             EverwynWatch.LOG.warn("Everwyn Watch: {}'s death didn't come through, so it was saved when they respawned ({} item stacks)",
                     p.getGameProfile().getName(), d.get("items").getAsInt());
@@ -229,7 +321,7 @@ final class DeathVault {
         for (int i = deaths.size() - 1; i >= 0; i--) {
             JsonObject d = deaths.get(i);
             JsonObject o = new JsonObject();
-            for (String k : new String[]{"id", "player", "uuid", "dim", "x", "y", "z", "xp", "items", "time", "message", "restored", "keepInventory", "source"}) {
+            for (String k : new String[]{"id", "player", "uuid", "dim", "x", "y", "z", "xp", "items", "time", "message", "restored", "keepInventory", "source", "lost", "blessed"}) {
                 if (d.has(k)) o.add(k, d.get(k));
             }
             out.add(o);
@@ -274,6 +366,10 @@ final class DeathVault {
      * so nothing they have now gets deleted.
      */
     String restore(String id, boolean xp, java.util.Set<Integer> pick) {
+        return restore(id, xp, pick, false);
+    }
+
+    private String restore(String id, boolean xp, java.util.Set<Integer> pick, boolean blessing) {
         JsonObject d = find(id);
         ServerPlayerEntity p = server.getPlayerManager().getPlayer(UUID.fromString(d.get("uuid").getAsString()));
         if (p == null) throw new IllegalArgumentException(d.get("player").getAsString() + " has to be online to get their items back");
@@ -334,7 +430,7 @@ final class DeathVault {
         d.addProperty("restored", d.get("restored").getAsInt() + 1);
         d.addProperty("restoredAt", System.currentTimeMillis());
         save();
-        p.sendMessage(Text.literal("[Everwyn] ").formatted(Formatting.GOLD)
+        if (!blessing) p.sendMessage(Text.literal("[Everwyn] ").formatted(Formatting.GOLD)
                 .append(Text.literal(cfg.adminName + " gave back the items from your death.").formatted(Formatting.GREEN)));
         return "Gave " + d.get("player").getAsString() + " back " + restored + " stack" + (restored == 1 ? "" : "s")
                 + (gaveXp ? " and " + xpLevels + " XP levels" : "") + (displaced.isEmpty() ? "" : " (moved " + displaced.size() + " of their current items aside)");

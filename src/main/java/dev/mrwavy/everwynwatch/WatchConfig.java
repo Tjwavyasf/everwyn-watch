@@ -55,6 +55,8 @@ public class WatchConfig {
 
     /** How many deaths to keep in the death vault (all players combined). */
     public int deathHistoryLimit = 300;
+    /** If a death leaves no grave and no dropped items (void, lava, broken grave), give the items back when they respawn. */
+    public boolean blessLostDeaths = true;
 
     /** Server health alerts */
     public boolean notifyLag = true;
