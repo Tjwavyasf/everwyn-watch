@@ -42,7 +42,13 @@ final class Leaderboards {
             {"deaths", "Deaths", ""},
             {"mined", "Blocks mined", ""},
             {"distance", "Distance traveled", "cm"},
+            {"treasure", "Treasure found", ""},
     };
+    /** Ores that count as treasure (diamonds, emeralds, ancient debris). */
+    private static final String[] TREASURE = {"minecraft:diamond_ore", "minecraft:deepslate_diamond_ore", "minecraft:emerald_ore",
+            "minecraft:deepslate_emerald_ore", "minecraft:ancient_debris"};
+    /** Days of history kept (for "this month" and days-in-a-row). */
+    private static final int KEEP_DAYS = 100;
     private static final String[] DISTANCE_STATS = {"walk_one_cm", "sprint_one_cm", "crouch_one_cm", "swim_one_cm", "walk_on_water_one_cm",
             "walk_under_water_one_cm", "fly_one_cm", "aviate_one_cm", "boat_one_cm", "horse_one_cm", "minecart_one_cm", "pig_one_cm", "strider_one_cm", "climb_one_cm"};
 
@@ -52,6 +58,7 @@ final class Leaderboards {
     private volatile String cached;
     private volatile long cachedAt;
     private int ticks = 1180;
+    volatile Story story;
 
     Leaderboards(MinecraftServer server, Path baselineFile) {
         this.server = server;
@@ -67,7 +74,7 @@ final class Leaderboards {
         if (!baselines.containsKey(today)) {
             saveOnlineStats();
             baselines.put(today, collect());
-            while (baselines.size() > 40) baselines.pollFirstEntry();
+            while (baselines.size() > KEEP_DAYS) baselines.pollFirstEntry();
             save();
         }
     }
@@ -90,13 +97,10 @@ final class Leaderboards {
         saveOnlineStats();
         Map<String, Map<String, Long>> current = collect();
 
-        // baseline about a week ago (or the oldest we have)
-        Map<String, Map<String, Long>> base = null;
-        String cutoff = LocalDate.now().minusDays(7).toString();
-        for (Map.Entry<String, Map<String, Map<String, Long>>> e : baselines.entrySet()) {
-            if (e.getKey().compareTo(cutoff) <= 0 || base == null) base = e.getValue();
-            if (e.getKey().compareTo(cutoff) > 0) break;
-        }
+        Map<String, Map<String, Long>> week = baselineBefore(7), month = baselineBefore(30);
+        Map<String, Integer> callings = new HashMap<>();
+        Story st = story;
+        if (st != null) st.answeredTotals().forEach((n, c) -> callings.merge(n.toLowerCase(), c, Integer::sum));
 
         JsonObject root = new JsonObject();
         JsonArray cats = new JsonArray();
@@ -105,6 +109,14 @@ final class Leaderboards {
             c.addProperty("key", s[0]);
             c.addProperty("name", s[1]);
             c.addProperty("unit", s[2]);
+            cats.add(c);
+        }
+        for (String[] s : new String[][]{{"callings", "Callings finished"}, {"streak", "Days in a row"}}) {
+            JsonObject c = new JsonObject();
+            c.addProperty("key", s[0]);
+            c.addProperty("name", s[1]);
+            c.addProperty("unit", "");
+            c.addProperty("allOnly", true);
             cats.add(c);
         }
         Scoreboard sb = server.getScoreboard();
@@ -126,15 +138,15 @@ final class Leaderboards {
             p.addProperty("uuid", uuid);
             p.addProperty("name", name);
             p.addProperty("online", server.getPlayerManager().getPlayer(UUID.fromString(uuid)) != null);
-            JsonObject all = new JsonObject(), week = new JsonObject();
-            Map<String, Long> b = base != null ? base.get(uuid) : null;
-            for (Map.Entry<String, Long> m : e.getValue().entrySet()) {
-                all.addProperty(m.getKey(), m.getValue());
-                long before = b != null && b.containsKey(m.getKey()) ? b.get(m.getKey()) : 0;
-                week.addProperty(m.getKey(), Math.max(0, m.getValue() - before));
-            }
+            JsonObject all = new JsonObject();
+            for (Map.Entry<String, Long> m : e.getValue().entrySet()) all.addProperty(m.getKey(), m.getValue());
+            int[] streak = streak(uuid, e.getValue().getOrDefault("playtime", 0L));
+            all.addProperty("callings", callings.getOrDefault(name.toLowerCase(), 0));
+            all.addProperty("streak", streak[0]);
             p.add("all", all);
-            p.add("week", week);
+            p.add("week", delta(e.getValue(), week != null ? week.get(uuid) : null, week != null));
+            p.add("month", delta(e.getValue(), month != null ? month.get(uuid) : null, month != null));
+            p.addProperty("bestStreak", streak[1]);
             players.add(p);
         }
         root.add("players", players);
@@ -143,6 +155,54 @@ final class Leaderboards {
         cached = root.toString();
         cachedAt = now;
         return cached;
+    }
+
+    /** The snapshot from about {@code days} ago (or the oldest one if we don't have that much history). */
+    private Map<String, Map<String, Long>> baselineBefore(int days) {
+        Map<String, Map<String, Long>> base = null;
+        String cutoff = LocalDate.now().minusDays(days).toString();
+        for (Map.Entry<String, Map<String, Map<String, Long>>> e : baselines.entrySet()) {
+            if (e.getKey().compareTo(cutoff) <= 0 || base == null) base = e.getValue();
+            if (e.getKey().compareTo(cutoff) > 0) break;
+        }
+        return base;
+    }
+
+    /** How much each number went up since the snapshot. */
+    private static JsonObject delta(Map<String, Long> now, Map<String, Long> before, boolean haveSnapshot) {
+        JsonObject o = new JsonObject();
+        for (Map.Entry<String, Long> m : now.entrySet()) {
+            long b = 0;
+            if (before != null && before.containsKey(m.getKey())) b = before.get(m.getKey());
+            else if (before != null && !m.getKey().startsWith("sb:")) b = m.getValue(); // number added after that snapshot (e.g. treasure): don't count all of it as new
+            o.addProperty(m.getKey(), Math.max(0, m.getValue() - b));
+        }
+        return o;
+    }
+
+    /**
+     * Days in a row the player was on, from the daily snapshots: a day counts when their playtime went up
+     * between one snapshot and the next. Today counts if they played since today's snapshot; if they
+     * haven't played yet today, the streak from yesterday still stands. Returns {current, best}.
+     */
+    private int[] streak(String uuid, long playtimeNow) {
+        List<Long> times = new ArrayList<>();
+        for (Map<String, Map<String, Long>> day : baselines.values()) {
+            Map<String, Long> m = day.get(uuid);
+            times.add(m != null ? m.getOrDefault("playtime", 0L) : 0L);
+        }
+        times.add(playtimeNow);
+        int best = 0, run = 0;
+        boolean[] active = new boolean[times.size() - 1];
+        for (int i = 1; i < times.size(); i++) {
+            active[i - 1] = times.get(i) > times.get(i - 1);
+            run = active[i - 1] ? run + 1 : 0;
+            best = Math.max(best, run);
+        }
+        int cur = 0, i = active.length - 1;
+        if (i >= 0 && !active[i]) i--; // not on yet today: yesterday's streak still counts
+        while (i >= 0 && active[i]) { cur++; i--; }
+        return new int[]{cur, best};
     }
 
     /** uuid -> metric -> value for everyone who has a stats file, plus scoreboard values. */
@@ -201,6 +261,12 @@ final class Leaderboards {
             for (Map.Entry<String, JsonElement> e : stats.getAsJsonObject("minecraft:mined").entrySet()) mined += e.getValue().getAsLong();
         }
         m.put("mined", mined);
+        long treasure = 0;
+        if (stats != null && stats.has("minecraft:mined")) {
+            JsonObject mm = stats.getAsJsonObject("minecraft:mined");
+            for (String t : TREASURE) treasure += get(mm, t);
+        }
+        m.put("treasure", treasure);
         return m;
     }
 

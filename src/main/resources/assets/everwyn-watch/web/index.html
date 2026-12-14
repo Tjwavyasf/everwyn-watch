@@ -551,6 +551,47 @@ nav .ico{width:20px;height:20px}
 .actions{gap:8px}
 #sheet{border-radius:18px 18px 0 0}
 .sheet-head{padding-top:14px}
+
+/* ===== Ranks tab (2.18.0): podium, periods, champions ===== */
+.rk-head{text-align:center;margin:4px 0 12px}
+.rk-head h2{font-family:var(--f-title);color:var(--gold2);font-size:26px;margin:2px 0 4px;letter-spacing:.02em}
+.rk-head p{color:var(--muted);font-size:14px;margin:0}
+.rk-period{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:999px;background:var(--panel);box-shadow:0 0 0 1px var(--line);margin-bottom:10px}
+.rk-period button{border:0;border-radius:999px;padding:9px 4px;background:none;color:var(--muted);font-family:var(--f-head);font-weight:700;font-size:13px;letter-spacing:.04em;cursor:pointer}
+.rk-period button.on{background:var(--gbtn);color:#2a1a08}
+.rk-cats{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px 6px;scrollbar-width:none}
+.rk-cats::-webkit-scrollbar{display:none}
+.rk-cats .chip{flex:none;white-space:nowrap}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:8px;margin:18px 0 14px}
+.pod{display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;position:relative;min-width:0}
+.pod.none{visibility:hidden}
+.pod .avatar{border-radius:14px;box-shadow:0 0 0 2px var(--c,#a8732a),0 8px 22px rgba(0,0,0,.5);font-size:22px}
+.pod.p1{--c:#f7dc95}.pod.p2{--c:#cfd3dc}.pod.p3{--c:#d7955b}
+.pod .crown{color:#f7dc95;margin-bottom:4px;filter:drop-shadow(0 0 8px rgba(247,220,149,.6))}
+.pod .crown .ico{display:block;width:30px;height:30px;background:#f7dc95;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.pod .pn{font-family:var(--f-head);font-weight:700;margin-top:8px;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .pv{color:var(--c);font-weight:700;font-size:14px;margin:2px 0 6px}
+.pod .step{width:100%;border-radius:12px 12px 4px 4px;display:flex;align-items:flex-start;justify-content:center;padding-top:6px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 30%,transparent),rgba(18,13,26,.6));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+.pod .step span{font-family:var(--f-body);font-weight:800;font-size:26px;color:var(--c)}
+.pod.p1 .step{height:92px}.pod.p2 .step{height:64px}.pod.p3 .step{height:46px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5fd38a;margin-left:6px;vertical-align:middle;box-shadow:0 0 6px #5fd38a}
+.rk-list{padding:4px 12px}
+.rk-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(227,184,102,.1);cursor:pointer}
+.rk-row:last-child{border-bottom:0}
+.rk-n{width:24px;text-align:center;color:var(--muted);font-family:var(--f-head);font-weight:700;flex:none}
+.rk-n.m1{color:#f7dc95}.rk-n.m2{color:#cfd3dc}.rk-n.m3{color:#d7955b}
+.rk-bar{height:5px;border-radius:5px;background:rgba(227,184,102,.1);margin-top:5px;overflow:hidden}
+.rk-bar i{display:block;height:100%;border-radius:5px;background:var(--gbtn)}
+.rk-v{font-weight:700;color:var(--gold2);white-space:nowrap;font-size:14px}
+.rk-flag{width:14px;height:20px;flex:none;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.champs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.champ{display:flex;gap:10px;align-items:center;text-align:left;padding:10px;border-radius:14px;background:var(--panel);box-shadow:0 0 0 1px var(--line);border:0;color:var(--text);cursor:pointer;min-width:0}
+.champ.on{box-shadow:0 0 0 1.5px var(--gold)}
+.champ>div{min-width:0}
+.champ .cl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-family:var(--f-head);font-weight:700}
+.champ .cn{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.champ .cv{color:var(--muted);font-size:13px}
 </style>
 </head>
 <body>
@@ -2938,34 +2979,104 @@ async function openProfile(name) {
   openPanel(`${avatar(p.name, 44, p.uuid)}<div class="pmain"><div class="pname">${esc(p.name)}</div><div class="sub">Offline${d?.lastSeen ? " · last seen " + ago(d.lastSeen) : ""}</div></div>`, b);
 }
 
-/* ---------- leaderboard ---------- */
-let board = null, boardCat = store.get("ew_bcat") || "playtime", boardPeriod = "all", knownPlayers = null;
+/* ---------- leaderboard (Ranks tab, 2.18.0) ---------- */
+let board = null, boardCat = store.get("ew_bcat") || "playtime", boardPeriod = store.get("ew_bper") || "week", knownPlayers = null;
+const MONEY_RE = /money|coin|balance|bank|cash|dollar|wallet|gold/i;
+const BOARD_ORDER = ["playtime", "streak", "callings", "treasure", "mobKills", "mined", "distance", "playerKills", "deaths"];
+const BOARD_SHORT = { playtime: "Playtime", streak: "Days in a row", callings: "Callings", treasure: "Treasure", mobKills: "Mob kills", mined: "Mined", distance: "Distance", playerKills: "PvP kills", deaths: "Deaths" };
+const BOARD_HELP = {
+  playtime: "Time spent on the server.", streak: "Days in a row they've been on. Missing a day starts it again.",
+  callings: "Story callings they helped finish, every chapter.", treasure: "Diamond, emerald and ancient debris ore mined.",
+  mobKills: "Mobs killed.", mined: "Blocks mined.", distance: "Walking, flying, riding and swimming.", playerKills: "Players killed.", deaths: "Times they died."
+};
 async function loadBoard() {
   try { const res = await api("/api/leaderboard"); if (res.ok) { board = await res.json(); renderBoard(); } } catch (e) {}
 }
 function fmtStat(key, v) {
-  if (key === "playtime") { const m = Math.floor(v / 20 / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; }
+  v = Number(v) || 0;
+  if (key === "playtime") { const m = Math.floor(v / 20 / 60); return m >= 60 ? `${Math.floor(m / 60).toLocaleString()}h ${m % 60}m` : `${m}m`; }
   if (key === "distance") return v >= 100000 ? (v / 100000).toFixed(1) + " km" : Math.round(v / 100) + " m";
-  return Number(v).toLocaleString();
+  if (key === "streak") return v + (v === 1 ? " day" : " days");
+  return v.toLocaleString();
 }
+/** Categories that have any numbers, in a friendly order; a money scoreboard becomes "Richest". */
+function boardCats() {
+  if (!board) return [];
+  const has = c => board.players.some(p => (p.all?.[c.key] || 0) !== 0);
+  const cats = (board.categories || []).filter(has).map(c => ({ ...c }));
+  const money = cats.find(c => c.key.startsWith("sb:") && (MONEY_RE.test(c.key) || MONEY_RE.test(c.name)));
+  if (money) { money.short = "Richest"; money.help = `Who has the most ${money.name}.`; money.money = true; }
+  cats.forEach(c => { if (!c.short) c.short = BOARD_SHORT[c.key] || c.name; if (!c.help) c.help = BOARD_HELP[c.key] || `From the ${c.name} scoreboard.`; });
+  const rank = c => c.money ? -1 : BOARD_ORDER.includes(c.key) ? BOARD_ORDER.indexOf(c.key) : 100;
+  return cats.sort((a, b) => rank(a) - rank(b));
+}
+function boardRows(cat, period) {
+  const per = cat.allOnly ? "all" : period;
+  return board.players.map(p => ({ p, v: (p[per] || p.all || {})[cat.key] || 0 })).filter(r => r.v > 0).sort((a, b) => b.v - a.v || a.p.name.localeCompare(b.p.name));
+}
+const PERIOD_NAME = { week: "This week", month: "This month", all: "All time" };
 function renderBoard() {
   if (!board) return;
-  const cats = board.categories.filter(c => board.players.some(p => (p.all[c.key] || 0) !== 0));
-  if (!cats.find(c => c.key === boardCat) && cats.length) boardCat = cats[0].key;
-  const rows = board.players.map(p => ({ p, v: p[boardPeriod][boardCat] || 0 })).filter(r => r.v > 0).sort((a, b) => b.v - a.v).slice(0, 10);
-  let h = `<div class="card"><div class="field" style="margin-bottom:8px"><select class="bfield" id="boardCat">${cats.map(c => `<option value="${esc(c.key)}"${c.key === boardCat ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
-    <div class="filters">${[["all", "All time"], ["week", "This week"]].map(([k, l]) => `<button class="chip ${boardPeriod === k ? "on" : ""}" data-bp="${k}">${l}</button>`).join("")}</div>`;
-  h += rows.length ? rows.map((r, i) => `<div class="lrow" data-prof="${esc(r.p.name)}" style="cursor:pointer"><span class="rank r${i + 1}">${i + 1}</span>${avatar(r.p.name, 32, r.p.uuid)}
-      <div class="pmain"><div class="pname">${esc(r.p.name)}${r.p.online ? ' <span class="tag" style="color:var(--grass)">online</span>' : ""}</div></div>
-      <span class="val">${fmtStat(boardCat, r.v)}</span></div>`).join("")
-    : `<div class="empty">${boardPeriod === "week" ? "Nothing yet this week" : "No data yet"}</div>`;
-  if (boardPeriod === "week") h += `<p class="hint">Weekly numbers count from ${esc(board.trackingSince)} if the mod was added less than a week ago.</p>`;
-  h += `</div>`;
-  $("#boardBox").innerHTML = h;
-  $("#boardCat").onchange = e => { boardCat = e.target.value; store.set("ew_bcat", boardCat); renderBoard(); };
+  const box = $("#boardBox");
+  const cats = boardCats();
+  if (!cats.length) { box.innerHTML = `<div class="card empty">No numbers yet. They show up once players have been on.</div>`; return; }
+  const cat = cats.find(c => c.key === boardCat) || cats[0];
+  boardCat = cat.key;
+  const rows = boardRows(cat, boardPeriod);
+  const top = rows[0]?.v || 1;
+  let h = `<div class="rk-head"><div class="kick">Everwyn rankings</div><h2>${esc(cat.short)}</h2><p>${esc(cat.help)}${cat.allOnly && boardPeriod !== "all" ? " This one always counts all time." : ""}</p></div>`;
+  h += `<div class="rk-period">${["week", "month", "all"].map(k => `<button class="${boardPeriod === k ? "on" : ""}" data-bp="${k}">${PERIOD_NAME[k]}</button>`).join("")}</div>`;
+  h += `<div class="rk-cats">${cats.map(c => `<button class="chip ${c.key === cat.key ? "on" : ""}" data-bc="${esc(c.key)}">${esc(c.short)}</button>`).join("")}</div>`;
+  if (!rows.length) {
+    h += `<div class="card empty">${boardPeriod === "all" || cat.allOnly ? "Nobody has any yet." : `Nobody yet ${boardPeriod === "week" ? "this week" : "this month"}.`}</div>`;
+  } else {
+    const pod = [rows[1], rows[0], rows[2]];
+    h += `<div class="podium">${pod.map((r, i) => {
+      const place = [2, 1, 3][i];
+      if (!r) return `<div class="pod p${place} none"></div>`;
+      return `<div class="pod p${place}" data-prof="${esc(r.p.name)}">
+        ${place === 1 ? `<div class="crown"><span class="ico i-crown"></span></div>` : ""}
+        ${avatar(r.p.name, place === 1 ? 72 : 56, r.p.uuid)}
+        <div class="pn">${esc(r.p.name)}${r.p.online ? '<span class="dot" title="Online"></span>' : ""}</div>
+        <div class="pv">${fmtStat(cat.key, r.v)}</div>
+        <div class="step"><span>${place}</span></div></div>`;
+    }).join("")}</div>`;
+    const rest = rows.slice(3, 25);
+    if (rest.length) h += `<div class="card rk-list">${rest.map((r, i) => `<div class="rk-row" data-prof="${esc(r.p.name)}"><span class="rk-n">${i + 4}</span>${avatar(r.p.name, 34, r.p.uuid)}
+        <div class="pmain"><div class="pname">${esc(r.p.name)}${r.p.online ? '<span class="dot" title="Online"></span>' : ""}</div><div class="rk-bar"><i style="width:${Math.max(3, r.v / top * 100).toFixed(1)}%"></i></div></div>
+        <span class="rk-v">${fmtStat(cat.key, r.v)}</span></div>`).join("")}</div>`;
+  }
+  // guilds: add up each guild's members
+  const gl = state?.guilds?.installed ? state.guilds.list || [] : [];
+  if (gl.length) {
+    const byUuid = new Map(board.players.map(p => [p.uuid, p]));
+    const per = cat.allOnly ? "all" : boardPeriod;
+    const gr = gl.map(g => ({ g, v: g.members.reduce((t, m) => t + ((byUuid.get(m.uuid)?.[per] || {})[cat.key] || 0), 0) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+    if (gr.length) {
+      const gt = gr[0].v || 1;
+      h += `<h2 class="sec">Guilds · ${esc(cat.short)}</h2><div class="card rk-list">${gr.map((x, i) => `<div class="rk-row" data-guild="${esc(x.g.id)}"><span class="rk-n ${i < 3 ? "m" + (i + 1) : ""}">${i + 1}</span>
+        <span class="rk-flag" style="background:${esc(x.g.color || "#e3b866")}"></span>
+        <div class="pmain"><div class="pname">${esc(x.g.name)}</div><div class="rk-bar"><i style="width:${Math.max(3, x.v / gt * 100).toFixed(1)}%;background:${esc(x.g.color || "")}"></i></div></div>
+        <span class="rk-v">${fmtStat(cat.key, x.v)}</span></div>`).join("")}</div>`;
+    }
+  }
+  // champions: the leader of every category for this period
+  const champs = cats.map(c => ({ c, r: boardRows(c, boardPeriod)[0] })).filter(x => x.r);
+  if (champs.length > 1) {
+    h += `<h2 class="sec">Champions · ${PERIOD_NAME[boardPeriod]}</h2><div class="champs">${champs.map(x => `<button class="champ ${x.c.key === cat.key ? "on" : ""}" data-bc="${esc(x.c.key)}">
+      ${avatar(x.r.p.name, 38, x.r.p.uuid)}<div><div class="cl">${esc(x.c.short)}</div><div class="cn">${esc(x.r.p.name)}</div><div class="cv">${fmtStat(x.c.key, x.r.v)}</div></div></button>`).join("")}</div>`;
+  }
+  // best streaks ever seen (last 100 days)
+  const best = board.players.filter(p => p.bestStreak > 1).sort((a, b) => b.bestStreak - a.bestStreak).slice(0, 5);
+  if (best.length) h += `<h2 class="sec">Longest streaks</h2><div class="card rk-list">${best.map((p, i) => `<div class="rk-row" data-prof="${esc(p.name)}"><span class="rk-n ${i < 3 ? "m" + (i + 1) : ""}">${i + 1}</span>${avatar(p.name, 30, p.uuid)}
+      <div class="pmain"><div class="pname">${esc(p.name)}</div><div class="sub">${p.all.streak > 1 ? `On a ${p.all.streak}-day streak now` : "Streak ended"}</div></div><span class="rk-v">${fmtStat("streak", p.bestStreak)}</span></div>`).join("")}</div>`;
+  if (boardPeriod !== "all") h += `<p class="hint">Counting since ${esc(board.trackingSince)} if the server has kept score for less than ${boardPeriod === "week" ? "a week" : "a month"}. Updates every minute.</p>`;
+  box.innerHTML = h;
 }
 $("#boardBox").addEventListener("click", e => {
-  const bp = e.target.closest("[data-bp]"); if (bp) { boardPeriod = bp.dataset.bp; renderBoard(); return; }
+  const bp = e.target.closest("[data-bp]"); if (bp) { boardPeriod = bp.dataset.bp; store.set("ew_bper", boardPeriod); renderBoard(); return; }
+  const bc = e.target.closest("[data-bc]"); if (bc) { boardCat = bc.dataset.bc; store.set("ew_bcat", boardCat); renderBoard(); if (bc.classList.contains("champ")) $("#boardBox").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const g = e.target.closest("[data-guild]"); if (g && typeof openGuild === "function") { openGuild(g.dataset.guild); return; }
   const pr = e.target.closest("[data-prof]"); if (pr) openProfile(pr.dataset.prof);
 });
 $("#playerSearch").addEventListener("input", async e => {

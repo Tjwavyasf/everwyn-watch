@@ -81,6 +81,7 @@ final class Story {
     private JsonObject chapter; // null = no chapter running
     private final List<JsonObject> archive = new ArrayList<>(); // finished chapters with their summary
     private final Map<String, JsonArray> pendingRewards = new LinkedHashMap<>(); // lowercase name -> rewards to give at next join
+    private final Map<String, Integer> answered = new LinkedHashMap<>(); // player name -> callings finished, all chapters (for the leaderboard)
     private int nextId = 1;
     private int ticks;
 
@@ -227,6 +228,7 @@ final class Story {
             JsonArray by = new JsonArray();
             heard.forEach(by::add);
             c.add("doneBy", by);
+            credit(heard);
             String reward = rewardText(c);
             if (!reward.isEmpty()) {
                 for (String n : heard) reward(n, c);
@@ -401,6 +403,7 @@ final class Story {
         JsonArray by = new JsonArray();
         rewardees.forEach(by::add);
         c.add("doneBy", by);
+        credit(rewardees);
         String tgt = str(c, "target");
         Predicate<ServerPlayerEntity> who = p -> targets(tgt, p) || rewardees.stream().anyMatch(n -> n.equalsIgnoreCase(p.getGameProfile().getName()));
         long t = 0;
@@ -1063,6 +1066,15 @@ final class Story {
 
     /** The owner cancels a live calling (no reward, no lore change). */
     /** Staff decide a "staff" calling (or any running calling): done (reward to the named players, or everyone it was for who is online) or failed. */
+    private void credit(List<String> names) {
+        for (String n : names) answered.merge(n, 1, Integer::sum);
+    }
+
+    /** Player name -> callings they finished, across all chapters (leaderboard). */
+    synchronized Map<String, Integer> answeredTotals() {
+        return new LinkedHashMap<>(answered);
+    }
+
     synchronized String judge(String uid, boolean done, String players) {
         if (chapter == null) throw new IllegalArgumentException("No chapter is running");
         for (JsonObject c : active()) if (str(c, "uid").equals(uid)) {
@@ -1375,6 +1387,14 @@ final class Story {
             if (o.has("chapter") && o.get("chapter").isJsonObject()) chapter = o.getAsJsonObject("chapter");
             if (o.has("archive")) o.getAsJsonArray("archive").forEach(e -> archive.add(e.getAsJsonObject()));
             if (o.has("pendingRewards")) o.getAsJsonObject("pendingRewards").entrySet().forEach(e -> pendingRewards.put(e.getKey(), e.getValue().getAsJsonArray()));
+            if (o.has("answered")) o.getAsJsonObject("answered").entrySet().forEach(e -> answered.put(e.getKey(), e.getValue().getAsInt()));
+            else if (chapter != null && chapter.has("callings")) {
+                // first start with this version: count what the running chapter already has
+                for (JsonElement e : chapter.getAsJsonArray("callings")) {
+                    JsonObject c = e.getAsJsonObject();
+                    if (str(c, "state").equals("done") && c.has("doneBy")) for (JsonElement n : c.getAsJsonArray("doneBy")) answered.merge(n.getAsString(), 1, Integer::sum);
+                }
+            }
         } catch (Exception e) {
             // keep the broken file for the owner instead of overwriting it
             try {
@@ -1398,6 +1418,9 @@ final class Story {
         JsonObject pr = new JsonObject();
         pendingRewards.forEach((k, v) -> pr.add(k, v.deepCopy()));
         o.add("pendingRewards", pr);
+        JsonObject an = new JsonObject();
+        answered.forEach(an::addProperty);
+        o.add("answered", an);
         String text = GSON.toJson(o);
         io.execute(() -> {
             try {

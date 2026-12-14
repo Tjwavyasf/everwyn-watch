@@ -222,6 +222,7 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             s.advancements = new AdvancementWatch(server, s.events, configDir.resolve("everwyn-watch-advancements.json"));
             AdvancementWatch.instance = s.advancements;
             s.boards = new Leaderboards(server, cacheDir.resolve("stats-history.json"));
+            s.boards.story = s.story;
             s.snapshotter = new Snapshotter(server, config, s.markers, s.challenges);
             s.scheduler = new Scheduler(s, configDir.resolve("everwyn-watch-schedule.json"));
             s.restart = new RestartController(s);

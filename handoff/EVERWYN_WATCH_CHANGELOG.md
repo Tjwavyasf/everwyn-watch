@@ -2,6 +2,16 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.18.0 — 2026-12-14 (branch `everwyn-app`)
+Owner's request: rebuild step 2, the leaderboard.
+- **New Ranks tab:** big title for the chosen board, This week / This month / All time switch, scrolling category buttons, a podium for the top 3 (faces, crown on #1, gold/silver/bronze steps), then places 4–25 with bars. Tap anyone to open their page. Choices are remembered (`ew_bcat`, `ew_bper`).
+- **New boards:** Treasure found (diamond, emerald and ancient debris ore mined), Callings finished (story callings, all chapters), Days in a row (streak of days with playtime, from the daily snapshots; missing a day starts again), and "Richest" when a scoreboard looks like money (name has money/coin/balance/bank/cash/dollar/wallet/gold). There is no economy mod on the server, so Richest only shows up once one adds such a scoreboard.
+- **Guild ranking** for whatever board is picked (members added up; needs FTB Teams). **Champions**: the leader of every board for the period, tap to open that board. **Longest streaks** (best in the last 100 days).
+- Server: `/api/leaderboard` adds `month` per player, `all.callings`, `all.streak`, `bestStreak`, the `treasure` stat, and categories `callings`/`streak` with `allOnly`. Daily history now keeps 100 days (was 40) in the cache file `stats-history.json` (same format). A stat that is new since an old snapshot (treasure) starts counting from that snapshot instead of counting everything as new.
+- Story save file gets an additive `answered` map (player name → callings finished) so totals survive chapter changes; on first start it is filled from the running chapter.
+- Public `/board` page: This month added, Days in a row shown as days.
+- Tested: build; app + board syntax; mock server screenshots (podium, list, guilds, champions, streaks, Richest) with no page errors. Not tested on the real server.
+
 ## 2.17.0 — 2026-12-14 (branch `everwyn-app`)
 Owner's request: rebuild the app with a new look that's easier to use, remove some features and add some. Done step by step; this is step 1 (new look, new menus, Home screen, removals). Next: big leaderboard, player profile cards, events calendar.
 - **New menus:** bottom bar is now Home · Map · Players · Ranks · Lore · Server. Each tab has gold pill sub-tabs at the top (remembered per tab in `localStorage` `ew_panes`):
