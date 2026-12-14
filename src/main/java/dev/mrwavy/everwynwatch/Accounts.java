@@ -33,17 +33,17 @@ final class Accounts {
      * (except managing logins: owner only).
      */
     static final Set<String> HELPER_ACTIONS = Set.of("kick", "unwhitelist", "gamemode", "tp_to_player", "tp_coords", "to_spawn");
-    static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "account_role", "account_reset_device", "account_perms", "admin_name", "pack_undo", "kill", "smite");
+    static final Set<String> OWNER_ONLY = Set.of("account_add", "account_remove", "account_role", "account_reset_device", "account_perms", "admin_name", "kill", "smite");
     /** What the owner may switch on for a moderator, login by login (the checkboxes in the app). */
     static final Set<String> GRANTABLE = Set.of(
             "kick", "ban", "unban", "unwhitelist", "message", "broadcast", "heal", "feed", "clear_effects", "gamemode",
             "tp_to_player", "tp_coords", "to_spawn", "give", "clear_inventory", "inv_move", "inv_give_to", "inv_delete", "restore_death",
             "time", "weather", "clear_hostiles", "clear_all_hostiles", "clear_items", "spawn_mob", "tame_entity", "remove_entity",
             "package", "wave_create", "wave_cancel", "waypoint_add", "waypoint_delete", "waypoint_share", "territory_save", "territory_delete",
-            "schematic_place", "schematic_undo", "ledger_rollback", "jail", "unjail", "jail_spot", "chest_undo",
+            "schematic_place", "schematic_undo", "jail", "unjail", "jail_spot", "chest_undo",
             "lore_post", "lore_war", "lore_end_war", "lore_heart", "lore_calm",
             "story_start", "story_edit", "story_end", "story_calling_save", "story_calling_delete", "story_calling_move", "story_send", "story_cancel", "story_judge", "story_clear_used",
-            "schedule_add", "schedule_remove", "schedule_run", "alert_trust", "alert_untrust");
+            "schedule_add", "schedule_remove", "schedule_run");
 
     private final WatchConfig cfg;
     private final Path auditFile;

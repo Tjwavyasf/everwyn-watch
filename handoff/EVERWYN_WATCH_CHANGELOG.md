@@ -2,6 +2,20 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## 2.17.0 — 2026-12-14 (branch `everwyn-app`)
+Owner's request: rebuild the app with a new look that's easier to use, remove some features and add some. Done step by step; this is step 1 (new look, new menus, Home screen, removals). Next: big leaderboard, player profile cards, events calendar.
+- **New menus:** bottom bar is now Home · Map · Players · Ranks · Lore · Server. Each tab has gold pill sub-tabs at the top (remembered per tab in `localStorage` `ew_panes`):
+  - Home: Overview / Activity (the old feed).
+  - Players: Online / Guilds (only with FTB Teams) / Places (waypoints, challenges) / Deaths.
+  - Ranks: the leaderboard (gets rebuilt in step 2).
+  - Server: Safety (jail, chest takes, bans, whitelist, staff limits, achievement check; staff only) / World (time & weather, schedules, mob cleanup and guard, RPG armor, textures & models) / Health (performance, lag finder, map stats, crashes, restart) / Logins.
+- **Home dashboard:** greeting, players online, TPS and time/weather; quick buttons (announce, day/night, rain/clear, clear dropped items, jail, story; each only shown if that login may do it); faces of who's online; current story chapter and callings; staff tiles (in jail, chest takes, saved deaths); "Lately" with the newest events. Refreshes every 30 s.
+- **Removed (owner's choice):** modpack installer and single mod upload (`PackInstaller`, `SingleModUpload`, `/api/pack`, `/api/mod-upload`, action `pack_undo`); Ledger tools (Ledger sheet, `/api/ledger`, `ledger_rollback`, per-player "What they changed", chest history `/api/containers` + `/api/chest`); suspicious-activity alerts and X-ray check (`Suspicious`, `/api/alerts`, `/api/xray`, `alert_*` actions). `LedgerBridge` is kept only for the Ledger save fix. In game, `/ledger rollback` is blocked for limited moderators.
+- The lore now hears about thefts from the "Taken from chests" log instead of the old alerts (same `theft` crime; at most once per thief/owner per 30 min).
+- Look: rounder cards, taller buttons, pill nav, same Everwyn night/plum + gold theme and fonts.
+- Saved data unchanged. Old `suspicious`/alert settings in the config are simply ignored.
+- Tested: build; app syntax; mock server screenshots of every tab and sub-tab with no page errors. Not tested on the real server.
+
 ## 2.16.0 — 2026-12-06 (branch `everwyn-app`)
 Owner's request: guilds, tied to FTB Teams.
 - **Guilds = FTB Teams parties** (`Guilds`, read through reflection; nothing changes when FTB Teams isn't installed). Players make and manage guilds in game with FTB Teams (Teams button / `/ftbteams party create`, invite, ranks, color, description). Checked against FTB Teams 2001.3.2 for 1.20.1 (`FTBTeamsAPI.api().getManager()`, `Team.getProperty(TeamProperties.DISPLAY_NAME/DESCRIPTION/COLOR/FREE_TO_JOIN)`, `getMembers`, `getRankForPlayer`, `arePlayersInSameTeam`).

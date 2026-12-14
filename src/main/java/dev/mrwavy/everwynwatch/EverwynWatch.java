@@ -212,15 +212,13 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             LedgerFix.bridge = s.ledger;
             s.limits = new StaffLimits(s, configDir.resolve("everwyn-watch-staff-use.json"));
             StaffLimits.instance = s.limits;
-            s.suspicious = new Suspicious(server, config, s.ledger, configDir.resolve("everwyn-watch-alerts.json"));
-            if (s.ledger.installed()) s.suspicious.start();
             s.lore = new Lore(server, config, s.events, configDir.resolve("everwyn-watch-lore.json"));
             s.lore.start();
-            s.suspicious.lore = s.lore;
             s.story = new Story(server, s.lore, s.events, configDir.resolve("everwyn-watch-story.json"));
             s.jail = new Jail(server, s.events, configDir.resolve("everwyn-watch-jail.json"));
             Jail.instance = s.jail;
             s.chestLog = new ChestLog(server, configDir.resolve("everwyn-watch-chest-takes.json"));
+            s.chestLog.lore = s.lore;
             s.advancements = new AdvancementWatch(server, s.events, configDir.resolve("everwyn-watch-advancements.json"));
             AdvancementWatch.instance = s.advancements;
             s.boards = new Leaderboards(server, cacheDir.resolve("stats-history.json"));
@@ -260,7 +258,6 @@ public class EverwynWatch implements DedicatedServerModInitializer {
             if (web != null) web.stop();
             web = null;
             if (s.challenges != null) s.challenges.shutdown();
-            if (s.suspicious != null) s.suspicious.stop();
             if (s.story != null) s.story.stop();
             AdvancementWatch.instance = null;
             Jail.instance = null;

@@ -21,7 +21,6 @@ final class Services {
     Scheduler scheduler;
     RestartController restart;
     LedgerBridge ledger;
-    Suspicious suspicious;
     StaffLimits limits;
     Lore lore;
     Story story;

@@ -433,37 +433,9 @@ public final class WebServer {
                 sendJson(ex, 200, s.story == null ? "{}" : s.story.json(admin).toString());
             }
             case "/api/lore" -> sendJson(ex, 200, s.lore == null ? "{\"chronicle\":[]}" : s.lore.json().toString());
-            case "/api/alerts" -> {
-                if (!staff) { sendJson(ex, 403, error("Only staff can see alerts")); return; }
-                sendJson(ex, 200, s.suspicious == null ? "{\"alerts\":[]}" : s.suspicious.json().toString());
-            }
-            case "/api/xray" -> {
-                if (!staff) { sendJson(ex, 403, error("Only staff can run the X-ray check")); return; }
-                sendJson(ex, 200, s.ledger.xray((int) parseLong(q.get("days"), 30)).toString());
-            }
-            case "/api/containers" -> {
-                if (!staff) { sendJson(ex, 403, error("Only staff can see chest history")); return; }
-                sendJson(ex, 200, s.ledger.containers(q.getOrDefault("dim", "minecraft:overworld"), (int) parseLong(q.get("x"), 0),
-                        (int) parseLong(q.get("z"), 0), (int) parseLong(q.get("radius"), 8)).toString());
-            }
             case "/api/chest-takes" -> {
                 if (!staff) { sendJson(ex, 403, error("Only staff can see this")); return; }
                 sendJson(ex, 200, s.chestLog == null ? "{\"entries\":[]}" : s.chestLog.json(q.get("player"), (int) Math.min(500, parseLong(q.get("limit"), 200))).toString());
-            }
-            case "/api/chest" -> {
-                if (!staff) { sendJson(ex, 403, error("Only staff can see chest history")); return; }
-                sendJson(ex, 200, s.ledger.chest(q.getOrDefault("dim", "minecraft:overworld"), (int) parseLong(q.get("x"), 0),
-                        (int) parseLong(q.get("y"), 0), (int) parseLong(q.get("z"), 0), parseLong(q.get("before"), 0)).toString());
-            }
-            case "/api/ledger" -> {
-                if (!staff) {
-                    sendJson(ex, 403, error("Viewers can't use Ledger"));
-                    return;
-                }
-                JsonObject o = s.ledger.lookup(q.getOrDefault("dim", "minecraft:overworld"), (int) parseLong(q.get("x"), 0),
-                        (int) parseLong(q.get("z"), 0), (int) parseLong(q.get("radius"), 8), (int) parseLong(q.get("hours"), 24),
-                        q.get("player"), (int) parseLong(q.get("limit"), 200), parseLong(q.get("before"), 0), q.get("action"));
-                sendJson(ex, 200, o.toString());
             }
             case "/api/audio" -> {
                 if (!admin) {
@@ -481,19 +453,6 @@ public final class WebServer {
                 }
                 send(ex, 200, "application/octet-stream", VoiceBridge.read(p.getUuid(), parseLong(q.get("after"), 0)));
             }
-            case "/api/mod-upload" -> {
-                if (me.role() != Accounts.Role.OWNER) { sendJson(ex, 403, error("Only the owner can upload mods")); return; }
-                if (!"POST".equals(ex.getRequestMethod())) { sendJson(ex, 405, error("Use POST")); return; }
-                if (!s.cfg.allowAdminActions) { sendJson(ex, 403, error("Admin actions are disabled")); return; }
-                String filename = ex.getRequestHeaders().getFirst("X-Mod-Filename");
-                String result = SingleModUpload.install(ex.getRequestBody(), filename);
-                s.accounts.record(me, "mod_upload", result);
-                s.events.add("admin", me.name(), result);
-                JsonObject o = new JsonObject();
-                o.addProperty("ok", true);
-                o.addProperty("message", result);
-                sendJson(ex, 200, o.toString());
-            }
             case "/api/restart" -> {
                 if (me.role() != Accounts.Role.OWNER) { sendJson(ex, 403, error("Only the owner can restart")); return; }
                 if ("POST".equals(ex.getRequestMethod())) {
@@ -502,18 +461,6 @@ public final class WebServer {
                     s.accounts.record(me, "server_restart", "Requested restart in 10 seconds");
                 } else if (!"GET".equals(ex.getRequestMethod())) { sendJson(ex, 405, error("Use GET or POST")); return; }
                 sendJson(ex, 200, onServer(() -> s.restart.status().toString(), 5));
-            }
-            case "/api/pack" -> {
-                if (me.role() != Accounts.Role.OWNER) {
-                    sendJson(ex, 403, error("Only the owner can install modpacks"));
-                    return;
-                }
-                if ("POST".equals(ex.getRequestMethod())) {
-                    PackInstaller.start(ex.getRequestBody(), 300L * 1024 * 1024);
-                    s.accounts.record(me, "pack_install", "Started installing a modpack");
-                    s.events.add("admin", me.name(), "Started installing a modpack");
-                }
-                sendJson(ex, 200, PackInstaller.status().toString());
             }
             case "/api/accounts" -> {
                 if (!admin) {

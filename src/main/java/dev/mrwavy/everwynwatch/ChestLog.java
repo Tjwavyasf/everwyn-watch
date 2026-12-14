@@ -63,6 +63,10 @@ final class ChestLog {
     private final Deque<JsonObject> entries = new ArrayDeque<>();
     /** "dim|x|y|z" -> player name -> items put in (decides whose chest it is). */
     private final Map<String, Map<String, Integer>> putters = new LinkedHashMap<>(16, 0.75f, true);
+    /** Hears about thefts from other people's chests (the story reacts to them). */
+    volatile Lore lore;
+    /** thief>owner -> when the story last heard about it (one story per pair every 30 minutes). */
+    private final Map<String, Long> loreTold = new HashMap<>();
     private long nextId = 1;
     private volatile boolean dirty;
     private int ticks;
@@ -152,6 +156,13 @@ final class ChestLog {
         if (owner != null) e.addProperty("owner", owner);
         e.add("taken", stacks(taken));
         if (!put.isEmpty()) e.add("put", stacks(put));
+        if (owner != null && lore != null && System.currentTimeMillis() - loreTold.getOrDefault(name + ">" + owner, 0L) > 30 * 60_000L) {
+            loreTold.put(name + ">" + owner, System.currentTimeMillis());
+            Lore l = lore;
+            String dim = o.world().getRegistryKey().getValue().toString();
+            int x = o.pos().getX(), y = o.pos().getY(), z = o.pos().getZ();
+            try { l.onCrime("theft", name, owner, dim, x, y, z); } catch (Exception ex) { EverwynWatch.LOG.debug("lore theft", ex); }
+        }
         synchronized (entries) {
             entries.addLast(e);
             while (entries.size() > MAX_ENTRIES) entries.removeFirst();

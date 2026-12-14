@@ -287,7 +287,7 @@ public final class StaffLimits {
             case "summon" -> Set.of("spawn_mob");
             case "say", "tellraw", "title" -> Set.of("broadcast");
             case "spawn" -> Set.of("to_spawn");
-            case "ledger", "lg" -> sub.equals("rollback") || sub.equals("restore") ? Set.of("ledger_rollback") : Set.of("kick", "ban", "ledger_rollback", "unwhitelist"); // looking things up: any staff
+            case "ledger", "lg" -> sub.equals("rollback") || sub.equals("restore") ? null : Set.of("kick", "ban", "unwhitelist"); // looking things up: any staff
             default -> null;
         };
     }

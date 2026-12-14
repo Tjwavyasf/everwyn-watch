@@ -70,16 +70,6 @@ final class AdminActions {
                 s.cfg.save();
                 yield "Lore settings saved";
             }
-            case "alert_trust" -> s.suspicious.trust(str(req, "a"), str(req, "b"));
-            case "alert_untrust" -> s.suspicious.untrust(str(req, "pair"));
-            case "alerts_clear" -> s.suspicious.clear();
-            case "alert_settings" -> {
-                if (req.has("enabled")) s.cfg.suspiciousAlerts = req.get("enabled").getAsBoolean();
-                if (req.has("notify")) s.cfg.notifySuspicious = req.get("notify").getAsBoolean();
-                if (req.has("griefBlocks")) s.cfg.griefBlocks = Math.max(1, Math.min(500, req.get("griefBlocks").getAsInt()));
-                s.cfg.save();
-                yield "Alert settings saved";
-            }
             case "account_role" -> s.accounts.setRole(str(req, "name"), str(req, "role"));
             case "account_reset_device" -> s.accounts.resetDevice(str(req, "name"));
             case "account_perms" -> s.accounts.setPerms(str(req, "name"), req.has("actions") && req.get("actions").isJsonArray() ? req.getAsJsonArray("actions") : new com.google.gson.JsonArray(),
@@ -138,8 +128,6 @@ final class AdminActions {
                 int n = PerfMonitor.clearHostiles(server, str(req, "dim"), (int) num(req, "cx"), (int) num(req, "cz"));
                 yield "Removed " + n + " hostile mob" + (n == 1 ? "" : "s") + " (named and tamed ones are kept)";
             }
-            case "ledger_rollback" -> s.ledger.rollback(str(req, "dim"), (int) num(req, "x"), (int) num(req, "y"), (int) num(req, "z"),
-                    (int) num(req, "radius"), (int) num(req, "hours"), req.has("player") ? str(req, "player") : null);
             case "jail" -> s.jail.jail(str(req, "player"), req.has("text") ? str(req, "text") : null, req.has("hours") ? num(req, "hours") : 0, actor);
             case "unjail" -> s.jail.release(str(req, "player"), "let out by " + actor);
             case "jail_spot" -> {
@@ -219,13 +207,6 @@ final class AdminActions {
                         req.has("name") ? str(req, "name") : "", req.has("baby") && req.get("baby").getAsBoolean());
             }
             case "tame_entity" -> Spawner.tame(server, str(req, "id"), str(req, "owner"));
-            case "pack_undo" -> {
-                try {
-                    yield PackInstaller.undo();
-                } catch (java.io.IOException e) {
-                    throw new IllegalArgumentException("Couldn't undo: " + e.getMessage());
-                }
-            }
             case "kill" -> {
                 ServerPlayerEntity p = player(server, req, "player");
                 p.kill();

@@ -141,8 +141,6 @@ public final class Snapshotter {
         if (services != null) {
             root.add("schedules", services.scheduler.toJson());
             if (services.scheduler.restartAt() > 0) root.addProperty("restartAt", services.scheduler.restartAt());
-            root.addProperty("ledger", services.ledger.status());
-            if (services.suspicious != null) root.addProperty("lastAlert", services.suspicious.lastAlertId());
         }
         root.addProperty("publicLeaderboard", cfg.publicLeaderboard);
         root.addProperty("xaeroUnderscores", cfg.xaeroUseUnderscores);

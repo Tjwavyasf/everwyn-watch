@@ -240,7 +240,7 @@ final class Lore {
         return e.getMaxHealth() >= 150 || id.contains("boss");
     }
 
-    /** From the suspicious activity watcher: theft, grief or pet killing between players. Any thread. */
+    /** A crime between players (from the theft log: someone took from another player's chest). Any thread. */
     void onCrime(String kind, String thief, String victim, String dim, int x, int y, int z) {
         if (!cfg.loreEnabled) return;
         People pt = peopleOf(thief), pv = peopleOf(victim);
