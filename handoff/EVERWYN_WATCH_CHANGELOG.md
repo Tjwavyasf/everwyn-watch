@@ -2,6 +2,9 @@
 
 Built from the git history of `claude/funny-feynman-ifcll1` (which contains all Everwyn Watch commits). Dates are commit dates. Short hashes refer to that history.
 
+## iPhone widget — 2026-12-15 (branch `everwyn-app`, no mod change)
+- `iphone-widget/`: source of an "Everwyn SMP" widget for the Claude iPhone app (players online, top playtime this week, week totals, Lock Screen count). It reads only the public `/board.json`, so it needs the public leaderboard on. Nothing in the mod changed.
+
 ## 2.18.0 — 2026-12-14 (branch `everwyn-app`)
 Owner's request: rebuild step 2, the leaderboard.
 - **New Ranks tab:** big title for the chosen board, This week / This month / All time switch, scrolling category buttons, a podium for the top 3 (faces, crown on #1, gold/silver/bronze steps), then places 4–25 with bars. Tap anyone to open their page. Choices are remembered (`ew_bcat`, `ew_bper`).
