@@ -254,7 +254,9 @@ function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function niceCase(s){
   s=String(s).replace(/\s+/g," ").trim();
-  if(s!==s.toUpperCase()) return s;
+  if(s!==s.toUpperCase()){ // mixed case from the official page: only tidy the ALL-CAPS words
+    return s.replace(/\b[A-Z][A-Z']{2,}\b/g,w=>/^(DC|LM|JAWS)$/.test(w)?w:niceCase(w));
+  }
   return s.toLowerCase().replace(/(^|[\s\-\/&(])([a-z])/g,(m,a,b)=>a+b.toUpperCase())
     .replace(/\bMc([a-z])/g,(m,a)=>"Mc"+a.toUpperCase()).replace(/\bO'([a-z])/g,(m,a)=>"O'"+a.toUpperCase())
     .replace(/\bLil'([a-z])/g,(m,a)=>"Lil'"+a.toUpperCase()).replace(/\bLm\b/g,"LM").replace(/\bDc\b/g,"DC")
