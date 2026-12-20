@@ -1,6 +1,26 @@
 # Fugg Pulls
 
-A Fuggler trading-card game with 3 free pulls a day, a crate shop and a real-life ownership checklist. Open `index.html` in a browser.
+A Fuggler trading-card game with 10 free pulls a day, a crate shop and a real-life ownership checklist. Open `index.html` in a browser.
+
+## Duplicates
+
+You can pull the same Fuggler more than once. Each duplicate gives a choice:
+
+- **Sell**: the copy is removed and you earn pull progress. Every full 100% bar becomes a bonus pull.
+- **Keep**: you keep the copy and earn ⭐ Fugg Points. Points buy pulls in the shop (100 ⭐ = 1 pull).
+
+| Rarity | Sell | Keep |
+|---|---|---|
+| Junk / Inferior | 10% of a pull | 5 ⭐ |
+| Common | 15% | 8 ⭐ |
+| Uncommon | 25% | 12 ⭐ |
+| Rare | 40% | 20 ⭐ |
+| Very Rare | 75% | 35 ⭐ |
+| Epic | 1.5 pulls | 70 ⭐ |
+| Legendary | 3 pulls | 140 ⭐ |
+| Mythic | 8 pulls | 400 ⭐ |
+
+A duplicate you don't decide on is kept automatically when you pull again. Extra copies can also be sold later from a card's details or with "Sell all extra copies".
 
 ## Where the data comes from
 

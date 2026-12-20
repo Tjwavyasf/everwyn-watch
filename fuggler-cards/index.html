@@ -141,6 +141,15 @@ table.odds td,table.odds th{padding:8px 10px;text-align:left;border-bottom:1px s
 .flash.go{animation:flash .9s ease-out}
 @keyframes flash{0%{opacity:.85}100%{opacity:0}}
 footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-height:1.5}
+.dupes{max-width:560px;margin:10px auto 0;display:flex;flex-direction:column;gap:8px}
+.dupe{display:flex;align-items:center;gap:10px;background:#2c2440;border:2px solid #4a3f62;border-radius:14px;padding:8px 10px;text-align:left}
+.dupe img{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
+.dupe .nm{flex:1;font-size:14px;font-weight:700;min-width:0}
+.dupe .nm small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.dupe .btn{padding:8px 10px;font-size:13px;white-space:nowrap}
+.meter{display:inline-block;width:90px;height:8px;background:#3a3150;border-radius:99px;overflow:hidden;vertical-align:middle;margin:0 4px}
+.meter i{display:block;height:100%;background:#3ccf4e}
+@media (max-width:480px){.dupe{flex-wrap:wrap}.dupe .nm{flex:1 1 calc(100% - 60px)}.dupe .btn{flex:1}}
 .syncbar{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px}
 .grid{grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr))}
 .cell,.slot{min-width:0}
@@ -153,6 +162,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
 <header>
   <h1>Fugg <span>Pulls</span></h1>
   <div class="pill" id="hdrPulls">🎴 3</div>
+  <div class="pill" id="hdrPoints" title="Fugg Points">⭐ 0</div>
   <div class="pill" id="hdrCoins">🪙 0</div>
 </header>
 
@@ -160,10 +170,12 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
   <!-- PULL -->
   <section class="view on" id="v-pull">
     <div class="pull-hero">
-      <div class="pull-count">Free pulls today: <b id="freeLeft">3</b>/3 &nbsp;·&nbsp; Bonus pulls: <b id="bonusLeft">0</b></div>
+      <div class="pull-count">Free pulls today: <b id="freeLeft">10</b>/10 &nbsp;·&nbsp; Bonus pulls: <b id="bonusLeft">0</b></div>
+      <div class="muted" style="font-size:13px;margin:-8px 0 10px">Pull progress <span class="meter"><i id="creditBar" style="width:0"></i></span> <b id="creditPct">0%</b> &nbsp;·&nbsp; ⭐ <b id="pointsLeft">0</b> points <button class="btn alt sm" id="redeemBtn" style="margin-left:6px">Redeem 100 ⭐ → 1 pull</button></div>
       <div class="stage" id="stage"></div>
       <div class="reveal-msg" id="revealMsg"></div>
       <div class="tapnote" id="tapNote"></div>
+      <div class="dupes" id="dupes"></div>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px">
         <button class="btn" id="pullBtn">PULL A CARD</button>
         <button class="btn alt" id="toShopBtn">Get more pulls</button>
@@ -191,7 +203,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
     </div>
     <div class="toolbar" id="extraBar">
       <span class="muted" id="resultCount" style="font-size:13px"></span>
-      <button class="btn alt sm" style="margin-left:auto" id="scrapAllBtn">Scrap all extra game copies</button>
+      <button class="btn alt sm" style="margin-left:auto" id="scrapAllBtn">Sell all extra copies for pulls</button>
     </div>
     <div id="colBody"></div>
   </section>
@@ -199,8 +211,11 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
   <!-- SHOP -->
   <section class="view" id="v-shop">
     <h2>Crate shop</h2>
-    <div class="muted" style="font-size:14px;margin-bottom:10px">Spend Fugg Coins on crates. Earn coins by scrapping duplicate cards.</div>
+    <div class="muted" style="font-size:14px;margin-bottom:10px">Spend Fugg Coins on crates, or swap ⭐ Fugg Points for pulls. Duplicates can be sold for pull progress or kept for points.</div>
     <div class="shop" id="crateShop"></div>
+    <h2 style="margin-top:22px">Redeem ⭐ Fugg Points</h2>
+    <div class="muted" style="font-size:14px;margin-bottom:10px">Earn points by keeping duplicate Fugglers.</div>
+    <div class="shop" id="redeemShop"></div>
     <h2 style="margin-top:22px">Get Fugg Coins</h2>
     <div class="notice">Demo mode: these buttons add coins for free and no real money is charged. Taking real payments needs a payment provider and a server.</div>
     <div class="shop" id="coinShop"></div>
@@ -237,14 +252,14 @@ const STORE_URL="https://fuggler.com/products.json?limit=250";
 
 // ---------- Rarities (custom gameplay system: rarity follows the official price) ----------
 const RARITIES=[null,
-  {n:"Junk / Inferior",c:"#5b5b5b",t:"#fff",w:30,coin:1,pw:[5,15],range:"under $10"},
-  {n:"Common",c:"#f2f2f2",t:"#111",w:25,coin:2,pw:[15,30],range:"$10 – $12.99"},
-  {n:"Uncommon",c:"#3ccf4e",t:"#08240d",w:18,coin:4,pw:[30,50],range:"$13 – $16.99"},
-  {n:"Rare",c:"#3b82f6",t:"#fff",w:12,coin:8,pw:[50,75],range:"$17 – $17.99"},
-  {n:"Very Rare",c:"#4f46e5",t:"#fff",w:7,coin:15,pw:[75,100],range:"$18 – $24.99"},
-  {n:"Epic",c:"#a347e8",t:"#fff",w:4.5,coin:30,pw:[100,140],range:"$25 – $34.99"},
-  {n:"Legendary",c:"#ff8a1f",t:"#2a1200",w:2.5,coin:60,pw:[140,190],range:"$35 – $44.99"},
-  {n:"Mythic",c:"#ff2d3d",t:"#fff",w:1,coin:150,pw:[190,250],range:"$45 and up"},
+  {n:"Junk / Inferior",sell:10,pts:5,c:"#5b5b5b",t:"#fff",w:30,coin:1,pw:[5,15],range:"under $10"},
+  {n:"Common",sell:15,pts:8,c:"#f2f2f2",t:"#111",w:25,coin:2,pw:[15,30],range:"$10 – $12.99"},
+  {n:"Uncommon",sell:25,pts:12,c:"#3ccf4e",t:"#08240d",w:18,coin:4,pw:[30,50],range:"$13 – $16.99"},
+  {n:"Rare",sell:40,pts:20,c:"#3b82f6",t:"#fff",w:12,coin:8,pw:[50,75],range:"$17 – $17.99"},
+  {n:"Very Rare",sell:75,pts:35,c:"#4f46e5",t:"#fff",w:7,coin:15,pw:[75,100],range:"$18 – $24.99"},
+  {n:"Epic",sell:150,pts:70,c:"#a347e8",t:"#fff",w:4.5,coin:30,pw:[100,140],range:"$25 – $34.99"},
+  {n:"Legendary",sell:300,pts:140,c:"#ff8a1f",t:"#2a1200",w:2.5,coin:60,pw:[140,190],range:"$35 – $44.99"},
+  {n:"Mythic",sell:800,pts:400,c:"#ff2d3d",t:"#fff",w:1,coin:150,pw:[190,250],range:"$45 and up"},
 ];
 function tierFor(p){return p<10?1:p<13?2:p<17?3:p<18?4:p<25?5:p<35?6:p<45?7:8}
 
@@ -343,14 +358,15 @@ function updateImgStatus(){
 }
 
 // ---------- Game state ----------
+const FREE=10;
 const KEY="fuggPulls.v3", MINE_KEY="fuggPulls.mine.v1", FAV_KEY="fuggPulls.fav.v1";
 let S=JSON.parse(store.get(KEY)||"null");
 let MIGRATION_NOTE="";
 if(!S){
-  S={day:"",free:3,bonus:0,coins:50,owned:{},total:0};
+  S={day:"",free:FREE,bonus:0,coins:50,owned:{},total:0};
   const old=JSON.parse(store.get("fuggPulls.v2")||store.get("fuggPulls.v1")||"null");
   if(old){
-    S.day=old.day||"";S.free=old.free??3;S.bonus=old.bonus||0;S.coins=old.coins||0;S.total=old.total||0;
+    S.day=old.day||"";S.free=old.free??FREE;S.bonus=old.bonus||0;S.coins=old.coins||0;S.total=old.total||0;
     let moved=0,refund=0,gone=0;
     for(const [oid,n] of Object.entries(old.owned||{})){const nid=LEGACY_IDS[oid];
       if(nid){S.owned[nid]=(S.owned[nid]||0)+n;moved+=n} else {gone+=n;refund+=10*n}}
@@ -365,7 +381,25 @@ function save(){store.set(KEY,JSON.stringify(S))}
 function saveMine(){store.set(MINE_KEY,JSON.stringify(MINE))}
 function saveFav(){store.set(FAV_KEY,JSON.stringify(FAV))}
 function today(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
-function checkDay(){if(S.day!==today()){S.day=today();S.free=3;save()}}
+function checkDay(){if(S.day!==today()){S.day=today();S.free=FREE;save()}}
+// upgrade older saves: 10 free pulls (today's are topped up), points, pull progress
+if(!S.v4){if(S.day===today())S.free=Math.min(FREE,(S.free||0)+(FREE-3));S.points=S.points||0;S.credit=S.credit||0;S.pending=S.pending||[];S.v4=1;save()}
+function pct(x){return (x%100===0?x/100:(x/100).toFixed(2).replace(/0$/,""))}
+function sellLabel(r){const v=RARITIES[r].sell;return v>=100?`${pct(v)} pull${v===100?"":"s"}`:`${v}% of a pull`}
+function addCredit(v){S.credit=(S.credit||0)+v;let got=0;while(S.credit>=100){S.credit-=100;S.bonus++;got++}return got}
+function sellCopy(id){const c=BY_ID[id];if(!c||(S.owned[id]||0)<1)return 0;S.owned[id]--;if(!S.owned[id])delete S.owned[id];return addCredit(RARITIES[c.r].sell)}
+function keepCopy(id){const c=BY_ID[id];if(!c)return 0;const p=RARITIES[c.r].pts;S.points=(S.points||0)+p;return p}
+function settlePending(){ // undecided duplicates are kept automatically
+  let pts=0,n=0;for(const id of S.pending||[]){pts+=keepCopy(id);n++}S.pending=[];if(n){save();toast(`Kept ${n} duplicate${n>1?"s":""}: +${pts} ⭐`)}}
+function renderDupes(){
+  const box=$("#dupes");if(!box)return;const list=(S.pending||[]).map((id,i)=>({id,i,c:BY_ID[id]})).filter(x=>x.c);
+  box.innerHTML=list.map(({id,i,c})=>{const R=RARITIES[c.r];return `<div class="dupe"><img src="${esc(img(c.img,CARD_W))}" alt="">
+    <div class="nm">Duplicate: ${esc(c.name)}<small>${R.n} · you now have ${S.owned[id]||0}</small></div>
+    <button class="btn" data-sell="${i}">Sell: +${sellLabel(c.r)}</button><button class="btn alt" data-keep="${i}">Keep: +${R.pts} ⭐</button></div>`}).join("");
+  box.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>{const i=+b.dataset.sell;const id=S.pending[i];S.pending.splice(i,1);const c=BY_ID[id];const got=sellCopy(id);save();refresh();renderDupes();
+    toast(got?`Sold ${c.name}: +${got} bonus pull${got>1?"s":""}!`:`Sold ${c.name}: pull progress ${S.credit}%`)});
+  box.querySelectorAll("[data-keep]").forEach(b=>b.onclick=()=>{const i=+b.dataset.keep;const id=S.pending[i];S.pending.splice(i,1);const p=keepCopy(id);save();refresh();renderDupes();toast(`Kept ${BY_ID[id].name}: +${p} ⭐`)});
+}
 checkDay();
 
 // ---------- Card rendering ----------
@@ -403,6 +437,7 @@ async function rollCard(min=1){
 }
 let busy=false;
 async function startPulls(n,min=1){
+  settlePending();renderDupes();
   busy=true;refresh();$("#revealMsg").textContent="";$("#tapNote").textContent="Opening…";
   $("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>opening…</small></div></div></div>`;
   try{const cards=[];for(let i=0;i<n;i++)cards.push(await rollCard(min));showPulls(cards)}
@@ -411,7 +446,7 @@ async function startPulls(n,min=1){
 }
 function showPulls(cards){
   const stage=$("#stage");stage.innerHTML="";
-  const isNew=[];cards.forEach(c=>{isNew.push(!S.owned[c.id]);S.owned[c.id]=(S.owned[c.id]||0)+1;S.total++});save();refresh();
+  const isNew=[];cards.forEach(c=>{isNew.push(!S.owned[c.id]);S.owned[c.id]=(S.owned[c.id]||0)+1;S.total++;if(!isNew[isNew.length-1])S.pending.push(c.id)});save();refresh();
   let opened=0;
   cards.forEach((c,i)=>{
     const f=document.createElement("div");f.className="flip shake";f.dataset.card=c.id;
@@ -422,7 +457,7 @@ function showPulls(cards){
       f.classList.remove("shake");f.classList.add("open");opened++;
       const R=RARITIES[c.r];const fl=$("#flash");fl.style.background=R.c;fl.classList.remove("go");void fl.offsetWidth;if(c.r>=4)fl.classList.add("go");
       $("#revealMsg").innerHTML=`<span style="color:${R.c==="#f2f2f2"?"#fff":R.c}">${R.n}!</span> ${esc(c.name)} <span class="muted" style="font-size:14px">(${esc(c.series)})</span>${isNew[i]?' <span style="color:#ffd23f;font-size:14px">NEW DISCOVERY!</span>':' <span class="muted" style="font-size:14px">duplicate</span>'}`;
-      if(opened===cards.length){busy=false;$("#tapNote").textContent="Tap a card to see its details";refresh()}
+      if(opened===cards.length){busy=false;$("#tapNote").textContent=(S.pending||[]).length?"Duplicate! Sell it for pull progress or keep it for ⭐ points:":"Tap a card to see its details";refresh();renderDupes()}
     };
     stage.appendChild(f);
   });
@@ -430,7 +465,7 @@ function showPulls(cards){
 }
 async function usePull(){
   checkDay();if(busy)return;
-  if(S.free+S.bonus<=0){toast("Out of pulls! Come back tomorrow or grab a crate.");return}
+  if(S.free+S.bonus<=0){toast("Out of pulls! Sell duplicates, redeem ⭐ points, or come back tomorrow.");return}
   const usedFree=S.free>0; if(usedFree)S.free--;else S.bonus--;save();
   const ok=await startPulls(1);
   if(!ok){if(usedFree)S.free++;else S.bonus++;save()} // a pull that couldn't load is given back
@@ -444,9 +479,13 @@ const CRATES=[
   {ic:"💎",n:"Premium Crate",d:"Opens 3 cards right now. Every card is Rare or better.",cost:150,go:()=>{show("pull");return startPulls(3,4)}},
   {ic:"🔥",n:"Fugg Vault Crate",d:"Opens 1 card right now. Epic, Legendary or Mythic guaranteed.",cost:400,go:()=>{show("pull");return startPulls(1,6)}},
 ];
+const REDEEM=[{ic:"⭐",n:"1 Pull",pts:100,pulls:1},{ic:"🌟",n:"5 Pulls",pts:450,pulls:5},{ic:"💫",n:"12 Pulls",pts:1000,pulls:12}];
+function redeem(r){if((S.points||0)<r.pts)return toast(`Need ${r.pts-(S.points||0)} more ⭐`);S.points-=r.pts;S.bonus+=r.pulls;save();refresh();toast(`+${r.pulls} bonus pull${r.pulls>1?"s":""} for ${r.pts} ⭐`)}
 const COINS=[{ic:"🪙",n:"Pouch of Coins",amt:100,p:"$0.99"},{ic:"💰",n:"Sack of Coins",amt:550,p:"$4.99"},{ic:"🏦",n:"Vault of Coins",amt:1200,p:"$9.99"}];
 function buildShop(){
   $("#crateShop").innerHTML=CRATES.map((c,i)=>`<div class="item"><div class="ic">${c.ic}</div><h3>${c.n}</h3><p>${c.d}</p><button class="btn" data-crate="${i}">🪙 ${c.cost}</button></div>`).join("");
+  $("#redeemShop").innerHTML=REDEEM.map((r,i)=>`<div class="item"><div class="ic">${r.ic}</div><h3>${r.n}</h3><p>Swap ${r.pts} Fugg Points for ${r.pulls} bonus pull${r.pulls>1?"s":""}.</p><button class="btn" data-redeem="${i}">⭐ ${r.pts}</button></div>`).join("");
+  $$("[data-redeem]").forEach(b=>b.onclick=()=>redeem(REDEEM[b.dataset.redeem]));
   $("#coinShop").innerHTML=COINS.map((c,i)=>`<div class="item"><div class="ic">${c.ic}</div><h3>${c.n}</h3><p>${c.amt} Fugg Coins <span class="muted">(${c.p} in a real store)</span></p><button class="btn alt" data-coin="${i}">Add ${c.amt} coins (demo)</button></div>`).join("");
   $$("[data-crate]").forEach(b=>b.onclick=async()=>{const c=CRATES[b.dataset.crate];if(busy)return toast("Open your cards first");
     if(S.coins<c.cost)return toast(`Need ${c.cost-S.coins} more coins`);
@@ -539,16 +578,16 @@ function openModal(id){
     <dt>Rarity</dt><dd style="color:${R.c==="#f2f2f2"?"#fff":R.c}">${R.n}</dd>${c.colors.length?`<dt>Colour</dt><dd>${esc(c.colors.join(", "))}</dd>`:""}
     <dt>In game</dt><dd>${n?`Discovered · ${n} cop${n===1?"y":"ies"}`:"Not discovered yet"}</dd><dt>Official ID</dt><dd>${esc(c.id)}</dd></dl>
     <div class="ctrls" style="margin:10px 0">${ownCtrl(c)}${favCtrl(c)}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt sm" id="scrapOne" ${n<2?"disabled":""}>${n<2?"Need a duplicate to scrap":`Scrap 1 copy (+${R.coin} 🪙)`}</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt sm" id="scrapOne" ${n<2?"disabled":""}>${n<2?"Need a duplicate to sell":`Sell 1 copy (+${sellLabel(c.r)})`}</button>
     <a class="btn sm" style="text-decoration:none" href="${COLLECTION_URL}" target="_blank" rel="noopener">Official page ↗</a><button class="btn sm" id="closeModal">Close</button></div>`;
   bindCtrls($("#modalInfo"));
   $("#closeModal").onclick=()=>{$("#modal").classList.remove("on");};
-  $("#scrapOne").onclick=()=>{if((S.owned[id]||0)<2)return;S.owned[id]--;S.coins+=R.coin;save();refresh();openModal(id);toast(`+${R.coin} coins`)};
+  $("#scrapOne").onclick=()=>{if((S.owned[id]||0)<2)return;const pi=S.pending.indexOf(id);if(pi>=0)S.pending.splice(pi,1);const got=sellCopy(id);save();refresh();renderDupes();openModal(id);toast(got?`+${got} bonus pull${got>1?"s":""}!`:`Pull progress ${S.credit}%`)};
   $("#modal").classList.add("on");
 }
 $("#modal").onclick=e=>{if(e.target.id==="modal"||e.target.classList.contains("wrap")){$("#modal").classList.remove("on");}};
-$("#scrapAllBtn").onclick=()=>{let got=0,n=0;for(const id in S.owned){const c=BY_ID[id];if(!c)continue;const extra=S.owned[id]-1;if(extra>0){got+=extra*RARITIES[c.r].coin;n+=extra;S.owned[id]=1}}
-  if(!n)return toast("No duplicates to scrap");S.coins+=got;save();refresh();rerender();toast(`Scrapped ${n} cards for ${got} coins`)};
+$("#scrapAllBtn").onclick=()=>{let got=0,n=0;S.pending=[];for(const id in S.owned){const c=BY_ID[id];if(!c)continue;while(S.owned[id]>1){got+=sellCopy(id);n++}}
+  if(!n)return toast("No duplicates to sell");save();refresh();renderDupes();rerender();toast(`Sold ${n} duplicates: +${got} bonus pull${got===1?"":"s"}, progress ${S.credit}%`)};
 ["#q","#fSeries","#fRarity","#fSize","#fColor"].forEach(id=>$(id).addEventListener(id==="#q"?"input":"change",()=>renderCollection()));
 
 // ---------- Live import from the official site (no rebuild needed for new Fugglers) ----------
@@ -579,11 +618,12 @@ async function syncCatalog(manual){
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2600)}
 function show(v){$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("nav.bottom button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v==="col")renderCollection();window.scrollTo(0,0)}
 $$("nav.bottom button").forEach(b=>b.onclick=()=>show(b.dataset.v));
-$("#pullBtn").onclick=usePull;$("#toShopBtn").onclick=()=>show("shop");$("#syncBtn").onclick=()=>syncCatalog(true);
+$("#pullBtn").onclick=usePull;$("#redeemBtn").onclick=()=>redeem(REDEEM[0]);$("#toShopBtn").onclick=()=>show("shop");$("#syncBtn").onclick=()=>syncCatalog(true);
 function refresh(){
   checkDay();
   $("#freeLeft").textContent=S.free;$("#bonusLeft").textContent=S.bonus;
-  $("#hdrPulls").textContent=`🎴 ${S.free+S.bonus}`;$("#hdrCoins").textContent=`🪙 ${S.coins}`;
+  $("#hdrPulls").textContent=`🎴 ${S.free+S.bonus}`;$("#hdrCoins").textContent=`🪙 ${S.coins}`;$("#hdrPoints").textContent=`⭐ ${S.points||0}`;
+  $("#pointsLeft").textContent=S.points||0;$("#creditPct").textContent=(S.credit||0)+"%";$("#creditBar").style.width=(S.credit||0)+"%";$("#redeemBtn").disabled=(S.points||0)<100;
   $("#pullBtn").disabled=busy||(S.free+S.bonus===0);
   $("#pullBtn").textContent=busy?"OPENING…":S.free>0?"PULL A CARD (FREE)":S.bonus>0?"PULL A CARD (BONUS)":"NO PULLS LEFT";
   updateImgStatus();
@@ -596,10 +636,10 @@ function buildOdds(){
     RARITIES.slice(1).map((R,i)=>{const r=i+1;return `<tr><td>${r}</td><td><span class="sw" style="background:${R.c}"></span>${R.n}</td><td>${(R.w/tot*100).toFixed(1)}%</td><td class="muted">${R.range}</td><td>${CARDS.filter(c=>c.r===r).length}</td></tr>`}).join("");
 }
 buildCards();buildShop();buildFilters();buildOdds();
-$("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>3 free pulls every day</small></div></div></div>`;
+$("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>10 free pulls every day</small></div></div></div>`;
 $("#stage .flip").onclick=usePull;
 $("#syncStatus").textContent=`${CARDS.length} Fugglers in ${SERIES.length} series · ${CATALOG_SRC}`;
-refresh();tick();setInterval(tick,1000);
+refresh();tick();setInterval(tick,1000);renderDupes();
 if(MIGRATION_NOTE)setTimeout(()=>toast(MIGRATION_NOTE),600);
 if(!store.persistent){const n=document.createElement("div");n.className="notice";n.style.margin="0 0 12px";n.textContent="This preview blocks saving, so progress and ownership ticks reset when it closes. Open index.html in Chrome, Safari or Edge to keep them.";$("main").prepend(n)}
 verifyAll();syncCatalog(false);
