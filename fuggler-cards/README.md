@@ -6,7 +6,7 @@ A Fuggler trading-card game with 3 free pulls a day, a crate shop and a real-lif
 
 - **Characters, series, variants and photos:** the official collection page, https://fuggler.com/pages/collection. Every character card on that page carries `data-character-id`, `-name`, `-series` and `-image-url`, and the app reads those.
 - **Prices:** the official store feed, https://fuggler.com/products.json. Rarity comes only from price.
-- `catalog.js` holds a copy of the collection page so the app still works offline. On every launch, and from **Check for new Fugglers**, the app downloads the live page (the site allows this with `Access-Control-Allow-Origin: *`). New Fugglers then show up without rebuilding the app.
+- `index.html` holds a copy of the collection page so the app still works offline. On every launch, and from **Check for new Fugglers**, the app downloads the live page (the site allows this with `Access-Control-Allow-Origin: *`). New Fugglers then show up without rebuilding the app.
 - Photos are loaded from fuggler.com's CDN when the app runs. No copies are stored in this repository.
 
 ## Rules the app enforces
@@ -16,7 +16,7 @@ A Fuggler trading-card game with 3 free pulls a day, a crate shop and a real-lif
 
 ## When Fuggler releases a new series
 
-It appears automatically, priced by its format (keyring, Baby, Bigg, 9"). To give it its exact store price, add a line for it to `SERIES_META` in `catalog.js` with the store product title.
+It appears automatically, priced by its format (keyring, Baby, Bigg, 9"). To give it its exact store price, add a line for it to `SERIES_META` in `index.html` with the store product title.
 
 ## Image rights
 
