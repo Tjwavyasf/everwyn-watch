@@ -134,6 +134,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
     <div class="progress"><i id="colBar" style="width:0"></i></div>
     <div class="toolbar" id="filters"></div>
     <div class="toolbar">
+      <select id="seriesSel" style="background:#2c2440;color:#fff;border:1px solid #4a3f62;border-radius:8px;padding:6px;font:inherit;font-size:13px;max-width:60vw"></select>
       <label class="muted" style="font-size:13px"><input type="checkbox" id="ownedOnly"> Owned only</label>
       <button class="btn alt" style="padding:7px 12px;font-size:13px;margin-left:auto" id="scrapAllBtn">Scrap all extra copies</button>
     </div>
@@ -150,7 +151,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
     <div class="shop" id="coinShop"></div>
   </section>
 
-  <footer>Fan-made card game. Not affiliated with or endorsed by ZURU or Spin Master.<br>Fuggler and character names belong to their owners. Card art is original and drawn by the app.</footer>
+  <footer>Fan-made card game. Not affiliated with or endorsed by ZURU or Spin Master.<br>Fuggler and character names belong to their owners. Card art is original and drawn by the app.<br>Card list and prices: official Fuggler store and collection tracker (USD, Dec 2026). * = retired, priced as the same format in the store today.</footer>
 </main>
 
 <nav>
@@ -178,53 +179,13 @@ const RARITIES = [
   {n:"Mythic",          c:"#ff2d3d", t:"#fff", w:1,   coin:150, pw:[190,250]},
 ];
 
-// ---------- Product lines (price decides rarity) ----------
-const LINES = {
-  key:  {r:1, label:"Keyring Clip",            price:"~$6"},
-  baby: {r:2, label:"Baby Fugg",               price:"~$10"},
-  nine: {r:3, label:"9\" Funny Ugly Monster",   price:"~$15"},
-  food: {r:4, label:"9\" Fuggalicious Food",    price:"~$20"},
-  spec: {r:4, label:"9\" Special Edition",      price:"~$20"},
-  twel: {r:5, label:"12\" Fuggler",             price:"~$25"},
-  bigg: {r:6, label:"Bigg Fugg 18\"",           price:"~$40"},
-  nugg: {r:6, label:"Bigg Fugg Nuggets 18\"",   price:"~$45"},
-  gold: {r:7, label:"Gold Fugg",                price:"~$50"},
-  myth: {r:8, label:"Chase / Ultra Rare",       price:"$75+"},
-};
-
-// [name, variant, line, food emoji]
-const RAW = [
-  // Junk – keyring clips
-  ["Wrinkle McStinkles","","key"],["Gaptooth McGoo","","key"],["Squidge","","key"],["Chum Chum","","key"],
-  ["Grin Grin","","key"],["Munch Munch","","key"],["Mr Buttons","","key"],["Cheezee","","key"],
-  // Common – Baby Fugg
-  ["Grin Grin","","baby"],["Indecisive Monster","","baby"],["Teddy Bear Nightmare","","baby"],["Oogah Boogah","","baby"],
-  ["Squidge","","baby"],["Count Underoo McGoo","Pink","baby"],["Stinkface","Leopard","baby"],["Clawey","","baby"],
-  ["Gabby Gibbler","","baby"],["Cheeky Chonky","","baby"],
-  // Uncommon – 9"
-  ["Gaptooth McGoo","Light Blue","nine"],["Gaptooth McGoo","Grey","nine"],["Wide Eyed Weirdo","","nine"],["Annoyed Alien","","nine"],
-  ["Winged Bat","","nine"],["Captain Cardiac","","nine"],["Clawey","","nine"],["Mr Buttons","","nine"],
-  ["Sasquoosh","","nine"],["Munch Munch","","nine"],["Wrinkle McStinkles","","nine"],["Fleeting Fartlet","","nine"],
-  ["Greazee","","nine"],["Gunky Goober","","nine"],["Rhymer McSlimer","","nine"],["Chum Chum","","nine"],
-  // Rare – food + special editions
-  ["Dernut","","food","🍩"],["Sashimmay","","food","🍣"],["Sloppy Scoops","","food","🍦"],["Spicey Slicey","","food","🍕"],
-  ["Tina Weina","","food","🌭"],["Urga Burga","","food","🍔"],["Wacko Taco","","food","🌮"],
-  ["Rabid Rabbit","Day Spa","spec"],["Rabid Rabbit","Nipple Fuggs","spec"],["Gaptooth McGoo","Leopard","spec"],["Reek-O","","spec"],
-  // Very Rare – 12"
-  ["Lord Long Ears","","twel"],["Cod Father","","twel"],["Cheeky Chonky","","twel"],["Sickening Sloth","","twel"],
-  ["Oogah Boogah","","twel"],["Wide Eyed Weirdo","","twel"],
-  // Epic – Bigg Fugg 18"
-  ["Sir-Splodge-A-Lot","","bigg"],["Cod Father","","bigg"],["Grumpy Grumps","","bigg"],["Oogah Boogah","Pastel","bigg"],
-  ["Chuckles","","bigg"],["Annoyed Alien","","bigg"],["Sickening Sloth","","bigg"],
-  ["Ronald","","nugg"],["Dunkie","","nugg"],["Grinny Gary","","nugg"],["Nuggles","","nugg"],
-  // Legendary – Gold
-  ["Mr Needles","Gold","gold"],["Shameless Goof","Gold","gold"],["Gaptooth McGoo","Gold","gold"],
-  ["Captain Cardiac","Gold","gold"],["Squidge","Gold","gold"],
-  // Mythic – chase & ultra rare
-  ["Lord Long Ears","Gold Ultra Rare","myth"],["Teddy Bear Nightmare","Gold Ultra Rare","myth"],
-  ["Rabid Rabbit","Gold Metallic","myth"],["Reek-O","Gold Metallic","myth"],
-  ["Mr Buttons","Glow-in-the-Dark Chase","myth"],["Grin Grin","Golden Button Chase","myth"],
-];
+// ---------- Official Fuggler catalogue ----------
+// Source: fuggler.com official store (products.json, prices in USD) + fuggler.com/pages/collection (official collection tracker).
+// [name, series, price USD, format, retired]. Retired = no longer in the official store; priced at the store's current price for the same format.
+const RAW = [["Stinkin Inkin","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Trunkles","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Yeti Betty","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Cap’n Blathering Barry","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Funky Frogington","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Newton Mandurr","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Dunkie","Bigg Nuggets",33.99,"Bigg Nuggets plush",0],["Nuggles","Bigg Nuggets",33.99,"Bigg Nuggets plush",0],["Grinny Gary","Bigg Nuggets",33.99,"Bigg Nuggets plush",0],["Ronald","Bigg Nuggets",33.99,"Bigg Nuggets plush",0],["Fuggbieb","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Fugglisa","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Mr. Fugg","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Eyelish","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Fugrat","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Lady Fugg","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Wrinkle McStinkles","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Yawper","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Cheezee Grey","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Wide Eyed Cat","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Cheezee White","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Stinkface","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Wrinkle McStinkles Grey","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Whole Set of 6","Alley Cats Keyrings",64.49,"Boxed set of 6",0],["Wrinkle McStinkles","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Shameless Goof","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Rabid Rabbit","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Sir Belch","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Sir Nobbynuts","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Oogah Boogah","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Stinkface","Fugglercorns",14.99,"9\" plush",0],["Rabid Rabbit","Fugglercorns",14.99,"9\" plush",0],["Wrinkle McStinkles","Fugglercorns",14.99,"9\" plush",0],["Mr Screech","Fugglercorns",14.99,"9\" plush",0],["Oogah Boogah","Fugglercorns",14.99,"9\" plush",0],["Sasquoosh","Fugglercorns",14.99,"9\" plush",0],["Lord Long Ears","Baby Baddies Keyrings",12.49,"5\" plush keyring",0],["Munch Munch","Baby Baddies Keyrings",12.49,"5\" plush keyring",0],["Wide Eyed Weirdo","Baby Baddies Keyrings",12.49,"5\" plush keyring",0],["Wide Eyed Weirdo Monochrome","Baby Baddies Keyrings",12.49,"5\" plush keyring",0],["Whole Set of 6","Baby Baddies Keyrings",70.99,"Boxed set of 6",0],["Snowgah Boogah","Festive Fuggs",15.99,"9\" plush",0],["Sasquooshmas Tree","Festive Fuggs",15.99,"9\" plush",0],["Keith Wreathington","Festive Fuggs",15.99,"9\" plush",0],["Sasquinch","Festive Fuggs",15.99,"9\" plush",0],["Annoyed Alien Leopard","Baddies",16.99,"9\" plush",0],["Wide Eyed Weirdo","Baddies",16.99,"9\" plush",0],["Munch Munch","Baddies",16.99,"9\" plush",0],["Annoyed Alien Neon Green","Baddies",16.99,"9\" plush",0],["Lord Long Ears","Baddies",16.99,"9\" plush",0],["Rabid Rabbit","Baddies",16.99,"9\" plush",0],["Drivethru Drew","Fugg Nuggets",8.99,"Mini plush keyring",0],["Happy Neil","Fugg Nuggets",8.99,"Mini plush keyring",0],["Lil'Donnie","Fugg Nuggets",8.99,"Mini plush keyring",0],["Lil'Ron","Fugg Nuggets",8.99,"Mini plush keyring",0],["Nuggler","Fugg Nuggets",8.99,"Mini plush keyring",0],["Gold Nuggler","Fugg Nuggets",8.99,"Mini plush keyring",0],["Whole Set of 6","Fugg Nuggets",46.49,"Boxed set of 6",0],["Cheer Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Togetherness Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Grumpy Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Share Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Funshine Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Good Luck Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Whole Set of 6","Care Bears Keyrings",69.49,"Boxed set of 6",0],["Sasquoosh/Stinkface/Squooshface","Bouquet",29.49,"Plush bouquet gift set",0],["Munch Munch/Reek-O/Munch-O","Bouquet",29.49,"Plush bouquet gift set",0],["Rabid Rabbit/Sir Nobbynuts/Nobbybits","Bouquet",29.49,"Plush bouquet gift set",0],["Annoyed Alien Red","Love Fuggs S2",14.49,"9\" plush",0],["Wide Eyed Weirdo Pink","Love Fuggs S2",14.49,"9\" plush",0],["Grumpy Grumps","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Cod Father","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Oogah Boogah","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Chuckles","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Annoyed Alien","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Sickening Sloth","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Teddybear Nightmare & Rabid Rabbit","Wedding Fuggs",17.49,"9\" plush",1],["SpongeBob","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Patrick Star","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Plankton","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Squidward","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Gary The Snail","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Cheer Bear","Care Bears",21.49,"9\" licensed plush",0],["Togetherness Bear","Care Bears",21.49,"9\" licensed plush",0],["Grumpy Bear","Care Bears",21.49,"9\" licensed plush",0],["Share Bear","Care Bears",21.49,"9\" licensed plush",0],["Fleeting Fartlet","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Rhymer McSlimer","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Greazee","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Gunky Goober","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Chunky McDunky","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Yawper","Alley Cats",17.49,"9\" plush",0],["Stinkface","Alley Cats",17.49,"9\" plush",0],["Wrinkle McStinkles","Alley Cats",17.49,"9\" plush",0],["Cheezee (White)","Alley Cats",17.49,"9\" plush",0],["Cheezee (Slate Blue)","Alley Cats",17.49,"9\" plush",0],["Wide Eyed Weirdo","Alley Cats",17.49,"9\" plush",0],["Dernut","Fuggalicious",17.49,"9\" plush",1],["Sashimmay","Fuggalicious",17.49,"9\" plush",1],["Wacko Tacko","Fuggalicious",17.49,"9\" plush",1],["Tina Weina","Fuggalicious",17.49,"9\" plush",1],["Mr Needles","Old Fogies",17.49,"9\" plush",0],["Gabby Gibbler","Old Fogies",17.49,"9\" plush",0],["Rabid Rabbit","Old Fogies",17.49,"9\" plush",0],["Squidge","Old Fogies",17.49,"9\" plush",0],["Captain Cardiac","Old Fogies",17.49,"9\" plush",0],["Oogah Boogah","Old Fogies",17.49,"9\" plush",0],["Rabid Rabbit","Baby Pinkles",8.99,"Mini plush keyring",0],["Sasquoosh","Baby Pinkles",8.99,"Mini plush keyring",0],["Winged Bat","Baby Pinkles",8.99,"Mini plush keyring",0],["Wide Eyed Screech","Baby Pinkles",8.99,"Mini plush keyring",0],["Whole Set of 6","Baby Pinkles",42.99,"Boxed set of 6",0],["Sir Splodge-A-Lot","Fugg Life",17.49,"9\" plush",0],["Sasquoosh","Fugg Life",17.49,"9\" plush",0],["Chum Chum","Fugg Life",17.49,"9\" plush",0],["Sir Belch","Fugg Life",17.49,"9\" plush",0],["Munch Munch","Fugg Life",17.49,"9\" plush",0],["Squidge (Grey)","Fugg Life",17.49,"9\" plush",0],["Squidge (Yellow)","Fugg Life",17.49,"9\" plush",0],["Buttercup","Powerpuff Girls",21.49,"9\" licensed plush",0],["Mojo Jojo","Powerpuff Girls",21.49,"9\" licensed plush",0],["Blossom","Powerpuff Girls",21.49,"9\" licensed plush",0],["Gaptooth McGoo","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Screech","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Oogah Boogah","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Old Tooth (Swirl)","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Mr Buttons (Pink)","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Rabid Rabbit","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Shameless Goof","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Wrinkle McStinkles","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Sir Splodge-A-Lot","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Annoyed Alien","Mini Rascals",12.49,"Mini plush",1],["Annoyed Alien","Butt Ugly Pets",17.49,"9\" plush",0],["Cheeky Chonky","Butt Ugly Pets",17.49,"9\" plush",0],["Uncladimir Tootin","Butt Ugly Pets",17.49,"9\" plush",0],["Reek-O","Butt Ugly Pets",17.49,"9\" plush",0],["Yawper","Butt Ugly Pets",17.49,"9\" plush",0],["Mr. Buttons","Butt Ugly Pets",17.49,"9\" plush",0],["Cheezee","Butt Ugly Pets",17.49,"9\" plush",0],["Count Underoo McGoo","Butt Ugly Pets",17.49,"9\" plush",0],["Cod Father","Butt Ugly Pets",17.49,"9\" plush",0],["Squidge (Hairless Rat)","Butt Ugly Pets",17.49,"9\" plush",0],["Oogah Boogah","Butt Ugly Pets",17.49,"9\" plush",0],["Munch Munch Black","Fart Face",17.49,"9\" plush",1],["Suspicious Fox Brown Chase","Fart Face",17.49,"9\" plush",1],["Annoyed Alien Purple","Fart Face",17.49,"9\" plush",1],["Wide Eyed Weirdo Multi","Fart Face",17.49,"9\" plush",1],["Reek-O","Hairy Fuggs",17.49,"9\" plush",0],["Squidge","Hairy Fuggs",17.49,"9\" plush",0],["Sir Belch","Hairy Fuggs",17.49,"9\" plush",0],["Screech","Hairy Fuggs",17.49,"9\" plush",0],["Old Tooth","Hairy Fuggs",17.49,"9\" plush",0],["Gnawing Terror","Hairy Fuggs",17.49,"9\" plush",0],["Munch Munch","Hairy Fuggs",17.49,"9\" plush",0],["Sasquoosh","Hairy Fuggs",17.49,"9\" plush",0],["Oogah Boogah (Balding Grey)","Hairy Fuggs",17.49,"9\" plush",0],["Oogah Boogah (Hairy Tongue)","Hairy Fuggs",17.49,"9\" plush",0],["Gaptooth Weirdo","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Mr Screech","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Reekalien","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Rabid Tooth","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Squidgetooth McGoo","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Grinneroo McGoo","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Captain Undergrin","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Munch Tooth","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Reek-O","Fugg Family",17.49,"9\" plush",1],["Stinkface","Fugg Family",17.49,"9\" plush",1],["Grin Grin Purple","Budgie Fugglers",17.49,"9\" plush",1],["Wide Eyed Weirdo Black","Budgie Fugglers",17.49,"9\" plush",1],["Count Underoo McGoo Green","Budgie Fugglers",17.49,"9\" plush",1],["Squidge Yellow","Budgie Fugglers",17.49,"9\" plush",1],["Rabid Rabbit Multi","Budgie Fugglers",17.49,"9\" plush",1],["Annoyed Alien Leopard","Budgie Fugglers",17.49,"9\" plush",1],["Annoyed Alien Grey","Budgie Fugglers",17.49,"9\" plush",1],["Mr Buttons Pink","Budgie Fugglers",17.49,"9\" plush",1],["Sketchy Squirrel Grey","Budgie Fugglers",17.49,"9\" plush",1],["Reek-O Purple","Budgie Fugglers",17.49,"9\" plush",1],["Stinkface Ombre","Budgie Fugglers",17.49,"9\" plush",1],["Sir Splodge-A-Lot","Chaos Crew",11.49,"9\" plush",0],["Cod Father","Chaos Crew",11.49,"9\" plush",0],["Indecisive Monster","Chaos Crew",11.49,"9\" plush",0],["Squidge","Chaos Crew",11.49,"9\" plush",0],["Stinkface","Chaos Crew",11.49,"9\" plush",0],["Grin Grin","Chaos Crew",11.49,"9\" plush",0],["Frodo","Lord of the Rings",21.49,"9\" licensed plush",1],["Gollum","Lord of the Rings",21.49,"9\" licensed plush",1],["Gandalf","Lord of the Rings",21.49,"9\" licensed plush",1],["Sketchy Squirrel","Vacay Vibes",17.49,"9\" plush",0],["Reek-O","Vacay Vibes",17.49,"9\" plush",0],["Mr Needles","Vacay Vibes",17.49,"9\" plush",0],["Hedge Grog","Vacay Vibes",17.49,"9\" plush",0],["Rabid Rabbit","Vacay Vibes",17.49,"9\" plush",0],["Sir Splodge-A-Lot","Vacay Vibes",17.49,"9\" plush",0],["Mr Buttons","Vacay Vibes",17.49,"9\" plush",0],["Greedy Grinner","Vacay Vibes",17.49,"9\" plush",0],["Cod Father","Vacay Vibes",17.49,"9\" plush",0],["Munch Munch","Vacay Vibes",17.49,"9\" plush",0],["Smiley O'Riley","Vacay Vibes",17.49,"9\" plush",0],["Hedge Grog Brown","New Fuggs on the Block",17.49,"9\" plush",0],["Mr Needles Cream","New Fuggs on the Block",17.49,"9\" plush",0],["Sir Splodge-A-Lot Brown","New Fuggs on the Block",17.49,"9\" plush",0],["Greedy Grinner Blue","New Fuggs on the Block",17.49,"9\" plush",0],["Smiley O'Riley Yellow","New Fuggs on the Block",17.49,"9\" plush",0],["Captain Cardiac","New Fuggs on the Block",17.49,"9\" plush",0],["Sir Nobbynuts","New Fuggs on the Block",17.49,"9\" plush",0],["Scaresome Square Bear","New Fuggs on the Block",17.49,"9\" plush",0],["Cod Father","New Fuggs on the Block",17.49,"9\" plush",0],["Lord Long Ears","New Fuggs on the Block",17.49,"9\" plush",0],["Wide Eyed Weirdo","Love Fugg",17.49,"9\" plush",1],["Superman","DC",21.49,"9\" licensed plush",1],["Joker","DC",21.49,"9\" licensed plush",1],["Grin Grin","Gold Fuggs",17.49,"9\" plush",0],["Reek-O","Gold Fuggs",17.49,"9\" plush",0],["Sir Splodge-A-Lot","Gold Fuggs",17.49,"9\" plush",0],["Mr Needles","Gold Fuggs",17.49,"9\" plush",0],["Shameless Goof","Gold Fuggs",17.49,"9\" plush",0],["Grumpy Grumps","Gold Fuggs",17.49,"9\" plush",0],["Gnawing Terror","Gold Fuggs",17.49,"9\" plush",0],["Teddy Bear Nightmare","Gold Fuggs",17.49,"9\" plush",0],["Hedge Grog","Gold Fuggs",17.49,"9\" plush",0],["Donatello (Limited Edition)","Teenage Mutant Ninja Turtles",21.49,"9\" licensed plush",1],["Michaelangelo (Limited Edition)","Teenage Mutant Ninja Turtles",21.49,"9\" licensed plush",1],["Raphael (Limited Edition)","Teenage Mutant Ninja Turtles",21.49,"9\" licensed plush",1],["Leonardo (Limited Edition)","Teenage Mutant Ninja Turtles",21.49,"9\" licensed plush",1],["Hedge Grog","Keyrings S5",12.49,"5\" plush keyring",1],["Splodge Brown","Keyrings S5",12.49,"5\" plush keyring",1],["Cod Father Blue","Keyrings S5",12.49,"5\" plush keyring",1],["Lord Long Ears Pink","Keyrings S5",12.49,"5\" plush keyring",1],["Scaresome Square Bear","Keyrings S5",12.49,"5\" plush keyring",1],["Mr Needles","Keyrings S5",12.49,"5\" plush keyring",1],["Sir Nobbynuts Yellow","Keyrings S5",12.49,"5\" plush keyring",1],["Grin Grin Purple","Keyrings S4",12.49,"5\" plush keyring",1],["Annoyed Alien","Keyrings S4",12.49,"5\" plush keyring",1],["Count Underoo McGoo","Keyrings S4",12.49,"5\" plush keyring",1],["Squidge Yellow","Keyrings S4",12.49,"5\" plush keyring",1],["Wide Eyed Weirdo","Keyrings S4",12.49,"5\" plush keyring",1],["Count Underoo McGoo Green","Keyrings S4",12.49,"5\" plush keyring",1],["Mr Buttons","Keyrings S3",12.49,"5\" plush keyring",1],["Sasquoosh","Keyrings S3",12.49,"5\" plush keyring",1],["Gaptooth McGoo","Keyrings S3",12.49,"5\" plush keyring",1],["Indecisive Monster","Keyrings S3",12.49,"5\" plush keyring",1],["Screech","Keyrings S3",12.49,"5\" plush keyring",1],["Munch Munch","Keyrings S3",12.49,"5\" plush keyring",1],["Reek-O","Keyrings S3",12.49,"5\" plush keyring",1],["Grin Grin","Keyrings S3",12.49,"5\" plush keyring",1],["Oogah Boogah","Keyrings S3",12.49,"5\" plush keyring",1],["Munch Munch","Keyrings S2",12.49,"5\" plush keyring",1],["Old Tooth","Keyrings S2",12.49,"5\" plush keyring",1],["Oogah Boogah","Keyrings S2",12.49,"5\" plush keyring",1],["Sasquoosh","Keyrings S2",12.49,"5\" plush keyring",1],["Squidge Green","Keyrings S2",12.49,"5\" plush keyring",1],["Squidge Yellow","Keyrings S2",12.49,"5\" plush keyring",1],["Screech","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Mr Needles","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Greedy Grinner Pink","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Wide Eyed Weirdo","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Sasquoosh Blue","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Rabid Rabbit White","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Reek-O Orange","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Munch Munch","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Oogah Boogah","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Sasquoosh","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Wide Eyed Weirdo","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Screech","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Rabid Rabbit","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Cod Father","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Shameless Goof","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Wide Eyed Weirdo Blue","Laboratory Misfits",17.49,"9\" plush",0],["Sasquoosh Red","Laboratory Misfits",17.49,"9\" plush",0],["Annoyed Alien Black","Laboratory Misfits",17.49,"9\" plush",0],["Gaptooth McGoo Blue","Laboratory Misfits",17.49,"9\" plush",0],["Rabid Rabbit Multi","Laboratory Misfits",17.49,"9\" plush",0],["Munch Munch","Laboratory Misfits",17.49,"9\" plush",0],["Old Tooth","Laboratory Misfits",17.49,"9\" plush",0],["SpongeBob","SpongeBob Squarepants",21.49,"9\" licensed plush",1],["Patrick","SpongeBob Squarepants",21.49,"9\" licensed plush",1],["Count Underoo McGoo Orange","Dog Toys",18.49,"Plush dog toy",0],["Grin Grin","Dog Toys",18.49,"Plush dog toy",0],["Hedge Grog Brown","Dog Toys",18.49,"Plush dog toy",0],["Count Underoo McGoo Green","Dog Toys",18.49,"Plush dog toy",0],["LM Old Tooth Tie-Dye-Grin Grin","Dog Toys",18.49,"Plush dog toy",0],["Gaptooth McGoo","Dog Toys",18.49,"Plush dog toy",0],["Old Tooth","Dog Toys",18.49,"Plush dog toy",0],["Oogah Boogah","Dog Toys",18.49,"Plush dog toy",0],["Mr Needles","Dog Toys",18.49,"Plush dog toy",0],["Christmas Advent Calendar","Specials",40.99,"Advent calendar gift set",0],["Licensed Collab Plastic Keychain","Specials",5.99,"Plastic keychain (random)",0],["Spray Can Capsule Figure","Specials",10.49,"Plastic capsule figure (random)",0],["Alley Cat White","MAX Alley Cats",11.49,"MAX building blocks",0],["Alley Cat Grey","MAX Alley Cats",11.49,"MAX building blocks",0],["Alley Cat Brown","MAX Alley Cats",11.49,"MAX building blocks",0],["Alley Cat Pink","MAX Alley Cats",11.49,"MAX building blocks",0],["Munch Munch","MAX Premium",9.99,"MAX building blocks",0],["Squidge","MAX Premium",9.99,"MAX building blocks",0],["Fearsome Bat","MAX Premium",9.99,"MAX building blocks",0],["Oogah Boogah","MAX Premium",9.99,"MAX building blocks",0],["Greazee","MAX Fugg Stars",11.49,"MAX building blocks",0],["Fleeting Fartlet","MAX Fugg Stars",11.49,"MAX building blocks",0],["Chunky McDunky","MAX Fugg Stars",11.49,"MAX building blocks",0],["Rabid Rabbit","MAX Baddies",11.49,"MAX building blocks",0],["Annoyed Alien","MAX Baddies",11.49,"MAX building blocks",0],["Wide Eyed Weirdo","MAX Baddies",11.49,"MAX building blocks",0],["Munch Munch","MAX Baddies",11.49,"MAX building blocks",0]];
+// Rarity comes only from price: the more it costs, the rarer the card.
+function tierFor(p){ return p<10?1 : p<13?2 : p<16?3 : p<18?4 : p<30?5 : p<40?6 : p<48?7 : 8; }
+const FOOD={"Dernut":"🍩","Sashimmay":"🍣","Wacko Tacko":"🌮","Tina Weina":"🌭"};
 
 const FLAVOR = [
   "Smells faintly of old socks.","Its teeth are suspiciously human.","Sleeps with one eye open. The other one too.",
@@ -238,23 +199,27 @@ function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 
 const CARDS = RAW.map((r,i)=>{
-  const [name,variant,lineKey,food]=r; const L=LINES[lineKey]; const R=RARITIES[L.r];
-  const id = (name+"|"+variant+"|"+lineKey).toLowerCase().replace(/[^a-z0-9|]+/g,"-");
+  const [name,series,price,fmt,retired]=r; const tier=tierFor(price); const R=RARITIES[tier];
+  const id=(series+"|"+name).toLowerCase().replace(/[^a-z0-9|]+/g,"-");
   const rnd=rng(hash(id)); const power=Math.round(R.pw[0]+rnd()*(R.pw[1]-R.pw[0]));
-  return {id,no:i+1,name,variant,line:lineKey,lineLabel:L.label,price:L.price,r:L.r,food,power,flav:FLAVOR[hash(id+"f")%FLAVOR.length]};
+  return {id,no:i+1,name,variant:"",series,fmt,price,retired:!!retired,r:tier,food:FOOD[name],power,flav:FLAVOR[hash(id+"f")%FLAVOR.length]};
 });
 const BY_ID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
 
 // ---------- Original monster art ----------
 const PALETTE=["#e8b04a","#7fc8a9","#d9776b","#9b8fd6","#e6c7a1","#88b04b","#c97bb6","#6fa8dc","#c8a26b","#a3c4bc","#e39b5f","#b5a0e0","#d4d07a","#8fbf9f"];
 function monsterSVG(card){
-  const r=rng(hash(card.name)); const v=card.variant.toLowerCase();
+  const base=card.name.toLowerCase().replace(/\(|\)/g,"").replace(/\b(white|grey|gray|pink|yellow|green|blue|red|black|purple|orange|brown|cream|multi|neon|monochrome|slate|ombre|tie-dye|leopard|gold|swirl|chase|limited|edition|balding|hairy|tongue|hairless|rat)\b/g,"").replace(/\s+/g," ").trim();
+  const r=rng(hash(base)); const v=(card.name+" "+card.series).toLowerCase();
   let body=PALETTE[Math.floor(r()*PALETTE.length)];
   let belly=PALETTE[Math.floor(r()*PALETTE.length)];
-  if(v.includes("light blue"))body="#9fd3ef"; if(v.includes("grey"))body="#9a9a9a"; if(v.includes("pink"))body="#f0a3c4";
+  const COL={white:"#f4f1ea",grey:"#9a9a9a",gray:"#9a9a9a",pink:"#f0a3c4",yellow:"#f5d94a",green:"#7fcf6a",blue:"#79b4ef",red:"#e0564f",black:"#3a3540",purple:"#a27fe0",orange:"#f39a3d",brown:"#9a6b45",cream:"#f1e3c2","slate blue":"#6f86a8","neon green":"#7dff4a",monochrome:"#cfcfcf"};
+  const lname=card.name.toLowerCase();
+  for(const k of Object.keys(COL)) if(new RegExp("\\b"+k+"\\b").test(lname)) body=COL[k];
+  if(/multi|ombre|tie-dye|swirl/.test(lname)) body="url(#rb"+card.id.replace(/[^a-z0-9]/g,"")+")";
   if(v.includes("pastel")){body="#cdb4f0";belly="#fbe2ef"}
-  const gold=v.includes("gold")||v.includes("golden"); if(gold){body="url(#gold)";belly="#fff1b8"}
-  const glow=v.includes("glow"); if(glow){body="#b8ff6a";belly="#eaffc9"}
+  const gold=/\bgold/.test(v); if(gold){body="url(#gold)";belly="#fff1b8"}
+  const glow=false; if(glow){body="#b8ff6a";belly="#eaffc9"}
   const leopard=v.includes("leopard");
   const sky=["#fff3d6","#e3f1ff","#f3e8ff","#e6ffe9","#ffe6e6"][Math.floor(r()*5)];
   const bg=glow?"#10261a":(card.r>=7?"#2a1a05":sky);
@@ -262,6 +227,7 @@ function monsterSVG(card){
   const ear=Math.floor(r()*4); const bw=62+r()*14, bh=70+r()*10;
   let s=`<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><defs>
   <filter id="fur${uid}"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="${hash(card.name)%99}"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
+  <linearGradient id="rb${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7eb6"/><stop offset=".33" stop-color="#ffd23f"/><stop offset=".66" stop-color="#5fd3a5"/><stop offset="1" stop-color="#7a8cff"/></linearGradient>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset=".45" stop-color="#e8b923"/><stop offset=".7" stop-color="#b8860b"/><stop offset="1" stop-color="#ffe680"/></linearGradient>
   <radialGradient id="bg${uid}"><stop offset="0" stop-color="${card.r>=7?'#ffcf5a':'#ffffff'}" stop-opacity=".9"/><stop offset="1" stop-color="${bg}"/></radialGradient>
   </defs><rect width="200" height="200" fill="url(#bg${uid})"/>`;
@@ -304,18 +270,20 @@ function monsterSVG(card){
 function cardHTML(c){
   const R=RARITIES[c.r];
   const pips="◆".repeat(c.r)+"◇".repeat(8-c.r);
-  const title=c.variant?`${c.name} <span style="font-weight:700;font-size:11px;color:#666">(${c.variant})</span>`:c.name;
+  const title=c.name;
+  const tip=c.retired?"Retired: no longer in the official store. Priced at the store's current price for the same format.":"Official store price";
   return `<div class="card r${c.r}" style="--rc:${R.c};--rt:${R.t}"><div class="in">
-    <div class="top"><div class="nm">${title}</div><div class="pw">⚡${c.power}</div></div>
+    <div class="top"><div class="nm" style="${title.length>22?"font-size:12px":""}">${title}</div><div class="pw">⚡${c.power}</div></div>
     <div class="art">${monsterSVG(c)}</div>
-    <div class="line"><span>${c.lineLabel}</span><span>${c.price}</span></div>
+    <div class="line"><span>${c.series}</span><span title="${tip}">$${c.price.toFixed(2)}${c.retired?"*":""}</span></div>
+    <div class="line" style="padding-top:1px;font-weight:600;color:#777"><span>${c.fmt}</span><span>${c.retired?"retired":""}</span></div>
     <div class="rar"><span>${R.n.toUpperCase()}</span><span style="letter-spacing:-1px">${pips}</span></div>
     <div class="flav">${c.flav} <span style="float:right;font-style:normal;color:#999">#${String(c.no).padStart(3,"0")}/${CARDS.length}</span></div>
   </div></div>`;
 }
 
 // ---------- State ----------
-const KEY="fuggPulls.v1";
+const KEY="fuggPulls.v2";
 let S=JSON.parse(localStorage.getItem(KEY)||"null")||{day:"",free:3,bonus:0,coins:50,owned:{},total:0};
 function today(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
@@ -385,7 +353,7 @@ function buildFilters(){
 }
 function renderGrid(){
   const only=$("#ownedOnly").checked;
-  const list=CARDS.filter(c=>(!filter||c.r===filter)&&(!only||S.owned[c.id]));
+  const ser=$("#seriesSel").value; const list=CARDS.filter(c=>(!filter||c.r===filter)&&(!only||S.owned[c.id])&&(!ser||c.series===ser));
   $("#grid").innerHTML=list.map(c=>{const n=S.owned[c.id]||0;
     return `<div class="slot ${n?"":"locked"}" data-id="${c.id}">${n>1?`<div class="cnt">×${n}</div>`:""}${n?"":'<div class="q">?</div>'}${cardHTML(c)}</div>`}).join("")
     || `<div class="muted">No cards here yet. Go pull some!</div>`;
@@ -394,7 +362,7 @@ function renderGrid(){
 let modalId=null;
 function openModal(id){
   const c=BY_ID[id], n=S.owned[id]||0; modalId=id;
-  if(!n){toast(`Not found yet: ${RARITIES[c.r].n} card`);return}
+  if(!n){toast(`Not found yet: ${c.name} (${RARITIES[c.r].n}, $${c.price.toFixed(2)})`);return}
   $("#modalCard").innerHTML=cardHTML(c);
   $("#modalInfo").innerHTML=`You own <b>${n}</b> · Scrap value <b>🪙 ${RARITIES[c.r].coin}</b>`;
   $("#scrapOne").disabled=n<2; $("#scrapOne").textContent=n<2?"Need a duplicate to scrap":"Scrap 1 copy";
@@ -407,6 +375,8 @@ $("#scrapOne").onclick=()=>{const c=BY_ID[modalId]; if((S.owned[modalId]||0)<2)r
 $("#scrapAllBtn").onclick=()=>{let got=0,n=0;for(const id in S.owned){const extra=S.owned[id]-1;if(extra>0){got+=extra*RARITIES[BY_ID[id].r].coin;n+=extra;S.owned[id]=1}}
   if(!n)return toast("No duplicates to scrap"); S.coins+=got; save(); refresh(); toast(`Scrapped ${n} cards for ${got} coins`)};
 $("#ownedOnly").onchange=renderGrid;
+{const SER=[...new Set(CARDS.map(c=>c.series))].sort();$("#seriesSel").innerHTML=`<option value="">All series (${SER.length})</option>`+SER.map(x=>`<option>${x}</option>`).join("");}
+$("#seriesSel").onchange=renderGrid;
 
 // ---------- UI ----------
 function $(q){return document.querySelector(q)} function $$(q){return [...document.querySelectorAll(q)]}
@@ -431,9 +401,10 @@ function tick(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);const s=Ma
   if(S.day!==today())refresh()}
 function buildOdds(){
   const tot=RARITIES.slice(1).reduce((a,R)=>a+R.w,0);
-  $("#oddsTable").innerHTML=`<tr><th>#</th><th>Rarity</th><th>Chance</th><th>Products</th><th>Cards</th></tr>`+
-    RARITIES.slice(1).map((R,i)=>{const r=i+1;const lines=[...new Set(CARDS.filter(c=>c.r===r).map(c=>c.lineLabel))].join(", ");
-    return `<tr><td>${r}</td><td><span class="sw" style="background:${R.c}"></span>${R.n}</td><td>${(R.w/tot*100).toFixed(1)}%</td><td class="muted">${lines}</td><td>${CARDS.filter(c=>c.r===r).length}</td></tr>`}).join("");
+  const RANGE=["","under $10","$10 – $12.99","$13 – $15.99","$16 – $17.99","$18 – $29.99","$30 – $39.99","$40 – $47.99","$48 and up"];
+  $("#oddsTable").innerHTML=`<tr><th>#</th><th>Rarity</th><th>Chance</th><th>Price</th><th>Cards</th></tr>`+
+    RARITIES.slice(1).map((R,i)=>{const r=i+1;
+    return `<tr><td>${r}</td><td><span class="sw" style="background:${R.c}"></span>${R.n}</td><td>${(R.w/tot*100).toFixed(1)}%</td><td class="muted">${RANGE[r]}</td><td>${CARDS.filter(c=>c.r===r).length}</td></tr>`}).join("");
 }
 // initial stage
 $("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>3 free pulls every day</small></div></div></div>`;
