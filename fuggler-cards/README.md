@@ -44,4 +44,8 @@ fuggler.com's Terms of Service §7 says site images "may not be copied, reproduc
 
 ## Fugg Wheel
 
-One free spin every hour (extra spins cost 50 ⭐). Prizes and chances: +1 pull 28%, +2 pulls 20%, 30 coins 14%, 50 ⭐ 12%, spin again 10%, 2× (doubles your next prize, stacks) 8%, +5 pulls 6%, 20× (+20 spins) 2%.
+5 free spins every hour (extra spins cost 50 ⭐). Prizes and chances: +1 pull 25%, +2 pulls 18%, 30 coins 13%, 50 ⭐ 11%, spin again 9%, +3 spins 8%, 2× (doubles your next prize, stacks) 8%, +5 pulls 6%, 20× (+20 spins) 2%.
+
+## Leaderboard
+
+The Board tab ranks friends by different Fugglers discovered, then by total pulls. It only works on the hosted site: the site's `_worker.js` serves `/api/board` and stores scores in a Cloudflare KV namespace bound as `BOARD`. A player is keyed by a hash of their Cloudflare Access login, so emails are never stored or shown. Scores are sent by each player's browser, so they rely on trust between friends.

@@ -158,6 +158,12 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
 .hub{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:#1b1422;border:4px solid #ffd23f;z-index:2;display:grid;place-items:center;font-weight:900;font-size:12px;color:#ffd23f}
 .spin-info{text-align:center}.spin-info .big{font-size:20px;font-weight:900;margin:6px 0}
 .mult{display:inline-block;background:#ff2d3d;color:#fff;border-radius:99px;padding:3px 10px;font-weight:900;font-size:13px}
+.board td.me{font-weight:900;color:#ffd23f}
+.boardwrap{overflow-x:auto;max-width:100%}
+@media (max-width:480px){.board .leg{display:none}.board td,.board th{padding:8px 6px}}
+.board .rank{width:42px;text-align:center;font-weight:900}
+.namebox{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}
+.namebox input{flex:1;min-width:150px;padding:10px 12px;border-radius:10px;border:2px solid #4a3f62;background:#2c2440;color:var(--text);font:inherit;font-size:16px}
 .syncbar{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px}
 .grid{grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr))}
 .cell,.slot{min-width:0}
@@ -198,7 +204,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
   <!-- SPIN -->
   <section class="view" id="v-spin">
     <h2>Fugg Wheel</h2>
-    <div class="muted" style="font-size:14px">One free spin every hour. Land on 2× and your next prize is doubled (it stacks!). Hit 20× for 20 extra spins.</div>
+    <div class="muted" style="font-size:14px">5 free spins every hour. Land on 2× and your next prize is doubled (it stacks!). Hit 20× for 20 extra spins.</div>
     <div class="wheel-wrap"><div class="pointer"></div><div class="wheel" id="wheel"></div><div class="hub">SPIN</div></div>
     <div class="spin-info">
       <div class="big" id="spinLeft"></div>
@@ -211,6 +217,14 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
     </div>
     <h2 style="margin-top:20px">Wheel odds</h2>
     <table class="odds" id="wheelOdds"></table>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section class="view" id="v-board">
+    <h2>Leaderboard</h2>
+    <div class="muted" style="font-size:14px">Ranked by different Fugglers discovered in the game, then by total pulls. Only friends on the invite list can see it.</div>
+    <div class="namebox"><input id="nameIn" maxlength="20" placeholder="Your player name"><button class="btn sm" id="nameBtn">Save name</button></div>
+    <div id="boardBody" class="muted">Loading…</div>
   </section>
 
   <!-- COLLECTION -->
@@ -255,6 +269,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
 <nav class="bottom">
   <button class="on" data-v="pull"><b>🎴</b>Pull</button>
   <button data-v="spin"><b>🎡</b>Spin</button>
+  <button data-v="board"><b>🏆</b>Board</button>
   <button data-v="col"><b>📚</b>Collection</button>
   <button data-v="shop"><b>🛒</b>Shop</button>
 </nav>
@@ -385,7 +400,7 @@ function updateImgStatus(){
 }
 
 // ---------- Game state ----------
-const FREE=10;
+const FREE=10,FREE_SPINS=5;
 const KEY="fuggPulls.v3", MINE_KEY="fuggPulls.mine.v1", FAV_KEY="fuggPulls.fav.v1";
 let S=JSON.parse(store.get(KEY)||"null");
 let MIGRATION_NOTE="";
@@ -404,7 +419,7 @@ if(!S){
 }
 let MINE=JSON.parse(store.get(MINE_KEY)||"{}");
 let FAV=JSON.parse(store.get(FAV_KEY)||"{}");
-function save(){store.set(KEY,JSON.stringify(S))}
+function save(){store.set(KEY,JSON.stringify(S));if(typeof queueScore==="function")queueScore()}
 function saveMine(){store.set(MINE_KEY,JSON.stringify(MINE))}
 function saveFav(){store.set(FAV_KEY,JSON.stringify(FAV))}
 function today(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}-${d.getHours()}`} // free pulls refill every hour
@@ -413,6 +428,7 @@ function checkDay(){if(S.day!==today()){S.day=today();S.free=FREE;save()}}
 if(!S.v4){if(S.day===today())S.free=Math.min(FREE,(S.free||0)+(FREE-3));S.points=S.points||0;S.credit=S.credit||0;S.pending=S.pending||[];S.v4=1;save()}
 // one-off reset: everyone gets a full set of free pulls now
 if(!S.v5){S.free=FREE;S.day=today();S.spins=S.spins||0;S.mult=1;S.v5=1;save()}
+if(!S.v6){S.spinHour=today();S.freeSpins=FREE_SPINS;S.v6=1;save()}
 function pct(x){return (x%100===0?x/100:(x/100).toFixed(2).replace(/0$/,""))}
 function sellLabel(r){const v=RARITIES[r].sell;return v>=100?`${pct(v)} pull${v===100?"":"s"}`:`${v}% of a pull`}
 function addCredit(v){S.credit=(S.credit||0)+v;let got=0;while(S.credit>=100){S.credit-=100;S.bonus++;got++}return got}
@@ -645,7 +661,7 @@ async function syncCatalog(manual){
 
 // ---------- UI ----------
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2600)}
-function show(v){$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("nav.bottom button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v==="col")renderCollection();if(v==="spin")renderWheel();window.scrollTo(0,0)}
+function show(v){$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("nav.bottom button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v==="col")renderCollection();if(v==="spin")renderWheel();if(v==="board")loadBoard();window.scrollTo(0,0)}
 $$("nav.bottom button").forEach(b=>b.onclick=()=>show(b.dataset.v));
 $("#pullBtn").onclick=usePull;$("#redeemBtn").onclick=()=>redeem(REDEEM[0]);$("#toShopBtn").onclick=()=>show("shop");$("#syncBtn").onclick=()=>syncCatalog(true);
 function refresh(){
@@ -666,30 +682,32 @@ function buildOdds(){
 }
 // ---------- Spin wheel ----------
 const WHEEL=[
-  {ic:"🎴",l:"+1 pull",c:"#3b82f6",w:28,go:m=>{S.bonus+=m;return `+${m} bonus pull${m>1?"s":""}`}},
-  {ic:"🪙",l:"30 coins",c:"#c99a12",w:14,go:m=>{S.coins+=30*m;return `+${30*m} coins`}},
-  {ic:"🎴",l:"+2 pulls",c:"#3ccf4e",w:20,go:m=>{S.bonus+=2*m;return `+${2*m} bonus pulls`}},
+  {ic:"🎴",l:"+1 pull",c:"#3b82f6",w:25,go:m=>{S.bonus+=m;return `+${m} bonus pull${m>1?"s":""}`}},
+  {ic:"🪙",l:"30 coins",c:"#c99a12",w:13,go:m=>{S.coins+=30*m;return `+${30*m} coins`}},
+  {ic:"🎴",l:"+2 pulls",c:"#3ccf4e",w:18,go:m=>{S.bonus+=2*m;return `+${2*m} bonus pulls`}},
   {ic:"2×",l:"Double next prize",c:"#a347e8",w:8,go:m=>{S.mult=(S.mult||1)*2;return `Next prize ×${S.mult}!`},keep:true},
-  {ic:"⭐",l:"50 points",c:"#4f46e5",w:12,go:m=>{S.points=(S.points||0)+50*m;return `+${50*m} ⭐`}},
-  {ic:"🔁",l:"Spin again",c:"#0ea5a4",w:10,go:m=>{S.spins++;return "Free spin again!"},keep:true},
+  {ic:"⭐",l:"50 points",c:"#4f46e5",w:11,go:m=>{S.points=(S.points||0)+50*m;return `+${50*m} ⭐`}},
+  {ic:"🔁",l:"Spin again",c:"#0ea5a4",w:9,go:m=>{S.spins++;return "Free spin again!"},keep:true},
+  {ic:"🎡",l:"+3 spins",c:"#ec4899",w:8,go:m=>{S.spins+=3*m;return `+${3*m} extra spins!`}},
   {ic:"🎴",l:"+5 pulls",c:"#ff8a1f",w:6,go:m=>{S.bonus+=5*m;return `+${5*m} bonus pulls`}},
   {ic:"20×",l:"+20 spins",c:"#ff2d3d",w:2,go:m=>{S.spins+=20*m;return `JACKPOT! +${20*m} spins!`}},
 ];
 let wheelRot=0,spinning=false;
-function freeSpinReady(){return S.spinHour!==today()}
+function freeSpinsLeft(){if(S.spinHour!==today()){S.spinHour=today();S.freeSpins=FREE_SPINS;save()}return S.freeSpins||0}
+function freeSpinReady(){return freeSpinsLeft()>0}
 function renderWheel(){
   const n=WHEEL.length,a=360/n,el=$("#wheel");
   if(!el.dataset.built){el.style.background=`conic-gradient(${WHEEL.map((p,i)=>`${p.c} ${i*a}deg ${(i+1)*a}deg`).join(",")})`;
     el.innerHTML=WHEEL.map((p,i)=>`<div class="lbl" style="transform:translateY(-50%) rotate(${i*a+a/2}deg) translateY(calc(var(--R) * -0.62))"><b>${p.ic}</b>${p.l}</div>`).join("");el.dataset.built=1;
     const tot=WHEEL.reduce((x,p)=>x+p.w,0);$("#wheelOdds").innerHTML=`<tr><th>Prize</th><th>Chance</th></tr>`+WHEEL.map(p=>`<tr><td><span class="sw" style="background:${p.c}"></span>${p.ic} ${p.l}</td><td>${(p.w/tot*100).toFixed(0)}%</td></tr>`).join("")}
-  const free=freeSpinReady(),total=(free?1:0)+(S.spins||0);
-  $("#spinLeft").textContent=`${total} spin${total===1?"":"s"} available`+(free?" (1 free)":"");
+  const fr=freeSpinsLeft(),total=fr+(S.spins||0);
+  $("#spinLeft").textContent=`${total} spin${total===1?"":"s"} available`+(fr?` (${fr} free)`:"");
   $("#multNote").innerHTML=(S.mult||1)>1?`<span class="mult">Next prize ×${S.mult}</span>`:"";
   $("#spinBtn").disabled=spinning||total===0;$("#buySpinBtn").disabled=spinning||(S.points||0)<50;
 }
 function spin(){
   if(spinning)return;const free=freeSpinReady();if(!free&&!(S.spins>0))return toast("No spins left. Buy one with ⭐ or wait for the next hour.");
-  if(free)S.spinHour=today();else S.spins--;save();
+  if(free)S.freeSpins--;else S.spins--;save();
   const tot=WHEEL.reduce((x,p)=>x+p.w,0);let r=Math.random()*tot,i=0;while(r>=WHEEL[i].w){r-=WHEEL[i].w;i++}
   const a=360/WHEEL.length,c=i*a+a/2,jit=(Math.random()-.5)*a*0.7;
   wheelRot+=360*6+((((-c-wheelRot)%360)+360)%360)+jit;
@@ -699,6 +717,23 @@ function spin(){
 }
 $("#spinBtn").onclick=spin;$(".hub").onclick=spin;
 $("#buySpinBtn").onclick=()=>{if((S.points||0)<50)return toast("Need 50 ⭐");S.points-=50;S.spins=(S.spins||0)+1;save();refresh();renderWheel();toast("+1 spin")};
+
+// ---------- Leaderboard (shared, stored on the friends-only site) ----------
+var BOARD_API="/api/board",boardOK=location.protocol.startsWith("http"),scoreT=null,lastSent="";
+function myScore(){const ids=Object.keys(S.owned).filter(id=>BY_ID[id]);return {name:(S.name||"").trim(),disc:ids.length,total:S.total||0,mythic:ids.filter(id=>BY_ID[id].r===8).length,legend:ids.filter(id=>BY_ID[id].r===7).length}}
+function queueScore(){if(!boardOK||!S.name)return;clearTimeout(scoreT);scoreT=setTimeout(sendScore,2500)}
+async function sendScore(){const sc=myScore(),k=JSON.stringify(sc);if(!sc.name||k===lastSent)return;
+  try{const r=await fetch(BOARD_API,{method:"POST",headers:{"content-type":"application/json"},body:k,credentials:"same-origin"});if(r.ok){lastSent=k;return r.json()}if(r.status===404)boardOK=false}catch(e){}}
+function boardRows(d){const ps=(d.players||[]).sort((a,b)=>b.disc-a.disc||b.total-a.total);
+  if(!ps.length)return `<div class="notice">No one on the board yet. Save a name to join.</div>`;
+  return `<div class="boardwrap"><table class="odds board"><tr><th class="rank">#</th><th>Player</th><th>Discovered</th><th>Pulls</th><th>Mythic</th><th class="leg">Legendary</th></tr>`+
+    ps.map((p,i)=>{const me=p.id===d.me?" me":"";return `<tr><td class="rank${me}">${i<3?["🥇","🥈","🥉"][i]:i+1}</td><td class="${me.trim()}">${esc(p.name)}${me?" (you)":""}</td><td class="${me.trim()}">${p.disc}/${CARDS.length}</td><td>${p.total}</td><td>${p.mythic}</td><td class="leg">${p.legend||0}</td></tr>`}).join("")+`</table></div>`}
+async function loadBoard(){$("#nameIn").value=S.name||"";const body=$("#boardBody");
+  if(!boardOK){body.innerHTML=`<div class="notice">The leaderboard works on the friends-only website, not in a saved copy of the file.</div>`;return}
+  body.textContent="Loading…";
+  try{if(S.name){await sendScore()}const r=await fetch(BOARD_API,{credentials:"same-origin"});if(r.status===503){body.innerHTML=`<div class="notice">The leaderboard is being set up. Your name is saved and your score will appear once it's ready.</div>`;return}if(!r.ok)throw new Error(r.status);body.innerHTML=boardRows(await r.json())}
+  catch(e){body.innerHTML=`<div class="notice">Couldn't load the leaderboard right now. Try again in a minute.</div>`}}
+$("#nameBtn").onclick=()=>{const n=$("#nameIn").value.replace(/[<>]/g,"").trim().slice(0,20);if(!n)return toast("Type a name first");S.name=n;lastSent="";save();$("#nameIn").blur();loadBoard();toast("Name saved")};
 
 buildCards();buildShop();buildFilters();buildOdds();renderWheel();
 $("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>10 free pulls every hour</small></div></div></div>`;
