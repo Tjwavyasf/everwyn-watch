@@ -1,6 +1,6 @@
 # Fugg Pulls
 
-A Fuggler trading-card game with 10 free pulls a day, a crate shop and a real-life ownership checklist. Open `index.html` in a browser.
+A Fuggler trading-card game with 10 free pulls every hour, a prize wheel, a crate shop and a real-life ownership checklist. Open `index.html` in a browser.
 
 ## Duplicates
 
@@ -41,3 +41,7 @@ It appears automatically, priced by its format (keyring, Baby, Bigg, 9"). To giv
 ## Image rights
 
 fuggler.com's Terms of Service §7 says site images "may not be copied, reproduced, or used without permission". Keep this app private until you have written permission from the brand owner (Libertas Brands).
+
+## Fugg Wheel
+
+One free spin every hour (extra spins cost 50 ⭐). Prizes and chances: +1 pull 28%, +2 pulls 20%, 30 coins 14%, 50 ⭐ 12%, spin again 10%, 2× (doubles your next prize, stacks) 8%, +5 pulls 6%, 20× (+20 spins) 2%.

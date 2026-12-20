@@ -150,6 +150,14 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
 .meter{display:inline-block;width:90px;height:8px;background:#3a3150;border-radius:99px;overflow:hidden;vertical-align:middle;margin:0 4px}
 .meter i{display:block;height:100%;background:#3ccf4e}
 @media (max-width:480px){.dupe{flex-wrap:wrap}.dupe .nm{flex:1 1 calc(100% - 60px)}.dupe .btn{flex:1}}
+.wheel-wrap{position:relative;width:min(330px,86vw);aspect-ratio:1;margin:18px auto 10px;--R:min(165px,43vw)}
+.wheel{position:absolute;inset:0;border-radius:50%;border:6px solid #ffd23f;box-shadow:0 0 0 4px #1b1422,0 10px 30px #0008;transition:transform 4.2s cubic-bezier(.17,.67,.12,1);overflow:hidden}
+.wheel .lbl{position:absolute;left:50%;top:50%;width:80px;margin-left:-40px;text-align:center;font-weight:900;font-size:13px;line-height:1.1;color:#fff;text-shadow:0 1px 2px #000a;transform-origin:center}
+.wheel .lbl b{display:block;font-size:20px}
+.pointer{position:absolute;left:50%;top:-14px;margin-left:-14px;width:0;height:0;border:14px solid transparent;border-top:26px solid #fff;filter:drop-shadow(0 2px 2px #000a);z-index:2}
+.hub{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:#1b1422;border:4px solid #ffd23f;z-index:2;display:grid;place-items:center;font-weight:900;font-size:12px;color:#ffd23f}
+.spin-info{text-align:center}.spin-info .big{font-size:20px;font-weight:900;margin:6px 0}
+.mult{display:inline-block;background:#ff2d3d;color:#fff;border-radius:99px;padding:3px 10px;font-weight:900;font-size:13px}
 .syncbar{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px}
 .grid{grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr))}
 .cell,.slot{min-width:0}
@@ -170,7 +178,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
   <!-- PULL -->
   <section class="view on" id="v-pull">
     <div class="pull-hero">
-      <div class="pull-count">Free pulls today: <b id="freeLeft">10</b>/10 &nbsp;·&nbsp; Bonus pulls: <b id="bonusLeft">0</b></div>
+      <div class="pull-count">Free pulls this hour: <b id="freeLeft">10</b>/10 &nbsp;·&nbsp; Bonus pulls: <b id="bonusLeft">0</b></div>
       <div class="muted" style="font-size:13px;margin:-8px 0 10px">Pull progress <span class="meter"><i id="creditBar" style="width:0"></i></span> <b id="creditPct">0%</b> &nbsp;·&nbsp; ⭐ <b id="pointsLeft">0</b> points <button class="btn alt sm" id="redeemBtn" style="margin-left:6px">Redeem 100 ⭐ → 1 pull</button></div>
       <div class="stage" id="stage"></div>
       <div class="reveal-msg" id="revealMsg"></div>
@@ -185,6 +193,24 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
     </div>
     <h2 style="margin-top:20px">Pull odds</h2>
     <table class="odds" id="oddsTable"></table>
+  </section>
+
+  <!-- SPIN -->
+  <section class="view" id="v-spin">
+    <h2>Fugg Wheel</h2>
+    <div class="muted" style="font-size:14px">One free spin every hour. Land on 2× and your next prize is doubled (it stacks!). Hit 20× for 20 extra spins.</div>
+    <div class="wheel-wrap"><div class="pointer"></div><div class="wheel" id="wheel"></div><div class="hub">SPIN</div></div>
+    <div class="spin-info">
+      <div class="big" id="spinLeft"></div>
+      <div id="multNote" style="min-height:24px"></div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px">
+        <button class="btn" id="spinBtn">SPIN!</button>
+        <button class="btn alt" id="buySpinBtn">Buy a spin: 50 ⭐</button>
+      </div>
+      <div class="muted" style="font-size:13px;margin-top:10px" id="spinReset"></div>
+    </div>
+    <h2 style="margin-top:20px">Wheel odds</h2>
+    <table class="odds" id="wheelOdds"></table>
   </section>
 
   <!-- COLLECTION -->
@@ -228,6 +254,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
 
 <nav class="bottom">
   <button class="on" data-v="pull"><b>🎴</b>Pull</button>
+  <button data-v="spin"><b>🎡</b>Spin</button>
   <button data-v="col"><b>📚</b>Collection</button>
   <button data-v="shop"><b>🛒</b>Shop</button>
 </nav>
@@ -380,10 +407,12 @@ let FAV=JSON.parse(store.get(FAV_KEY)||"{}");
 function save(){store.set(KEY,JSON.stringify(S))}
 function saveMine(){store.set(MINE_KEY,JSON.stringify(MINE))}
 function saveFav(){store.set(FAV_KEY,JSON.stringify(FAV))}
-function today(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
+function today(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}-${d.getHours()}`} // free pulls refill every hour
 function checkDay(){if(S.day!==today()){S.day=today();S.free=FREE;save()}}
 // upgrade older saves: 10 free pulls (today's are topped up), points, pull progress
 if(!S.v4){if(S.day===today())S.free=Math.min(FREE,(S.free||0)+(FREE-3));S.points=S.points||0;S.credit=S.credit||0;S.pending=S.pending||[];S.v4=1;save()}
+// one-off reset: everyone gets a full set of free pulls now
+if(!S.v5){S.free=FREE;S.day=today();S.spins=S.spins||0;S.mult=1;S.v5=1;save()}
 function pct(x){return (x%100===0?x/100:(x/100).toFixed(2).replace(/0$/,""))}
 function sellLabel(r){const v=RARITIES[r].sell;return v>=100?`${pct(v)} pull${v===100?"":"s"}`:`${v}% of a pull`}
 function addCredit(v){S.credit=(S.credit||0)+v;let got=0;while(S.credit>=100){S.credit-=100;S.bonus++;got++}return got}
@@ -465,7 +494,7 @@ function showPulls(cards){
 }
 async function usePull(){
   checkDay();if(busy)return;
-  if(S.free+S.bonus<=0){toast("Out of pulls! Sell duplicates, redeem ⭐ points, or come back tomorrow.");return}
+  if(S.free+S.bonus<=0){toast("Out of pulls! Sell duplicates, redeem ⭐ points, spin the wheel, or wait for the next hour.");return}
   const usedFree=S.free>0; if(usedFree)S.free--;else S.bonus--;save();
   const ok=await startPulls(1);
   if(!ok){if(usedFree)S.free++;else S.bonus++;save()} // a pull that couldn't load is given back
@@ -616,7 +645,7 @@ async function syncCatalog(manual){
 
 // ---------- UI ----------
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2600)}
-function show(v){$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("nav.bottom button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v==="col")renderCollection();window.scrollTo(0,0)}
+function show(v){$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("nav.bottom button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v==="col")renderCollection();if(v==="spin")renderWheel();window.scrollTo(0,0)}
 $$("nav.bottom button").forEach(b=>b.onclick=()=>show(b.dataset.v));
 $("#pullBtn").onclick=usePull;$("#redeemBtn").onclick=()=>redeem(REDEEM[0]);$("#toShopBtn").onclick=()=>show("shop");$("#syncBtn").onclick=()=>syncCatalog(true);
 function refresh(){
@@ -628,15 +657,51 @@ function refresh(){
   $("#pullBtn").textContent=busy?"OPENING…":S.free>0?"PULL A CARD (FREE)":S.bonus>0?"PULL A CARD (BONUS)":"NO PULLS LEFT";
   updateImgStatus();
 }
-function tick(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);const s=Math.floor((m-n)/1000);
-  $("#resetIn").textContent=`Free pulls reset in ${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${s%60}s`;if(S.day!==today())refresh()}
+function tick(){const n=new Date(),m=new Date(n);m.setMinutes(60,0,0);const s=Math.floor((m-n)/1000);const t=`${Math.floor(s/60)}m ${String(s%60).padStart(2,"0")}s`;
+  $("#resetIn").textContent=`Free pulls and free spin refill in ${t}`;$("#spinReset").textContent=`Next free spin in ${t}`;if(S.day!==today()){refresh();renderWheel()}}
 function buildOdds(){
   const tot=RARITIES.slice(1).reduce((a,R)=>a+R.w,0);
   $("#oddsTable").innerHTML=`<tr><th>#</th><th>Rarity</th><th>Chance</th><th>Price</th><th>Fugglers</th></tr>`+
     RARITIES.slice(1).map((R,i)=>{const r=i+1;return `<tr><td>${r}</td><td><span class="sw" style="background:${R.c}"></span>${R.n}</td><td>${(R.w/tot*100).toFixed(1)}%</td><td class="muted">${R.range}</td><td>${CARDS.filter(c=>c.r===r).length}</td></tr>`}).join("");
 }
-buildCards();buildShop();buildFilters();buildOdds();
-$("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>10 free pulls every day</small></div></div></div>`;
+// ---------- Spin wheel ----------
+const WHEEL=[
+  {ic:"🎴",l:"+1 pull",c:"#3b82f6",w:28,go:m=>{S.bonus+=m;return `+${m} bonus pull${m>1?"s":""}`}},
+  {ic:"🪙",l:"30 coins",c:"#c99a12",w:14,go:m=>{S.coins+=30*m;return `+${30*m} coins`}},
+  {ic:"🎴",l:"+2 pulls",c:"#3ccf4e",w:20,go:m=>{S.bonus+=2*m;return `+${2*m} bonus pulls`}},
+  {ic:"2×",l:"Double next prize",c:"#a347e8",w:8,go:m=>{S.mult=(S.mult||1)*2;return `Next prize ×${S.mult}!`},keep:true},
+  {ic:"⭐",l:"50 points",c:"#4f46e5",w:12,go:m=>{S.points=(S.points||0)+50*m;return `+${50*m} ⭐`}},
+  {ic:"🔁",l:"Spin again",c:"#0ea5a4",w:10,go:m=>{S.spins++;return "Free spin again!"},keep:true},
+  {ic:"🎴",l:"+5 pulls",c:"#ff8a1f",w:6,go:m=>{S.bonus+=5*m;return `+${5*m} bonus pulls`}},
+  {ic:"20×",l:"+20 spins",c:"#ff2d3d",w:2,go:m=>{S.spins+=20*m;return `JACKPOT! +${20*m} spins!`}},
+];
+let wheelRot=0,spinning=false;
+function freeSpinReady(){return S.spinHour!==today()}
+function renderWheel(){
+  const n=WHEEL.length,a=360/n,el=$("#wheel");
+  if(!el.dataset.built){el.style.background=`conic-gradient(${WHEEL.map((p,i)=>`${p.c} ${i*a}deg ${(i+1)*a}deg`).join(",")})`;
+    el.innerHTML=WHEEL.map((p,i)=>`<div class="lbl" style="transform:translateY(-50%) rotate(${i*a+a/2}deg) translateY(calc(var(--R) * -0.62))"><b>${p.ic}</b>${p.l}</div>`).join("");el.dataset.built=1;
+    const tot=WHEEL.reduce((x,p)=>x+p.w,0);$("#wheelOdds").innerHTML=`<tr><th>Prize</th><th>Chance</th></tr>`+WHEEL.map(p=>`<tr><td><span class="sw" style="background:${p.c}"></span>${p.ic} ${p.l}</td><td>${(p.w/tot*100).toFixed(0)}%</td></tr>`).join("")}
+  const free=freeSpinReady(),total=(free?1:0)+(S.spins||0);
+  $("#spinLeft").textContent=`${total} spin${total===1?"":"s"} available`+(free?" (1 free)":"");
+  $("#multNote").innerHTML=(S.mult||1)>1?`<span class="mult">Next prize ×${S.mult}</span>`:"";
+  $("#spinBtn").disabled=spinning||total===0;$("#buySpinBtn").disabled=spinning||(S.points||0)<50;
+}
+function spin(){
+  if(spinning)return;const free=freeSpinReady();if(!free&&!(S.spins>0))return toast("No spins left. Buy one with ⭐ or wait for the next hour.");
+  if(free)S.spinHour=today();else S.spins--;save();
+  const tot=WHEEL.reduce((x,p)=>x+p.w,0);let r=Math.random()*tot,i=0;while(r>=WHEEL[i].w){r-=WHEEL[i].w;i++}
+  const a=360/WHEEL.length,c=i*a+a/2,jit=(Math.random()-.5)*a*0.7;
+  wheelRot+=360*6+((((-c-wheelRot)%360)+360)%360)+jit;
+  spinning=true;renderWheel();$("#wheel").style.transform=`rotate(${wheelRot}deg)`;
+  setTimeout(()=>{const p=WHEEL[i],m=S.mult||1;const msg=p.go(m);if(!p.keep)S.mult=1;spinning=false;save();refresh();renderWheel();
+    wheelRot-=jit;toast(msg)},4300);
+}
+$("#spinBtn").onclick=spin;$(".hub").onclick=spin;
+$("#buySpinBtn").onclick=()=>{if((S.points||0)<50)return toast("Need 50 ⭐");S.points-=50;S.spins=(S.spins||0)+1;save();refresh();renderWheel();toast("+1 spin")};
+
+buildCards();buildShop();buildFilters();buildOdds();renderWheel();
+$("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>10 free pulls every hour</small></div></div></div>`;
 $("#stage .flip").onclick=usePull;
 $("#syncStatus").textContent=`${CARDS.length} Fugglers in ${SERIES.length} series · ${CATALOG_SRC}`;
 refresh();tick();setInterval(tick,1000);renderDupes();
