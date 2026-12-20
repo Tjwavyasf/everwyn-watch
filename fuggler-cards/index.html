@@ -567,7 +567,7 @@ async function syncCatalog(manual){
     if($("#v-col").classList.contains("on"))renderCollection();
   }catch(e){
     if(manual)toast("Couldn't reach fuggler.com. Using the saved catalogue.");
-    console.warn("Catalogue sync failed:",e);
+    console.info("Couldn't reach fuggler.com ("+e.message+"). Using the built-in copy of the official catalogue.");
   }
   $("#syncStatus").textContent=`${CARDS.length} Fugglers in ${SERIES.length} series · ${CATALOG_SRC}`;
   refresh();
