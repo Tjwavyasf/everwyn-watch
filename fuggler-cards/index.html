@@ -6,35 +6,35 @@
 <title>Fugg Pulls – Fuggler Trading Cards</title>
 <style>
 :root{
-  --bg:#17131f; --panel:#221c2e; --panel2:#2c2440; --text:#f3eefc; --muted:#a89cc0;
-  --r1:#5b5b5b; --r2:#f2f2f2; --r3:#3ccf4e; --r4:#3b82f6; --r5:#4f46e5; --r6:#a347e8; --r7:#ff8a1f; --r8:#ff2d3d;
+  --bg:#17131f; --panel:#221c2e; --panel2:#2c2440; --text:#f3eefc; --muted:#a89cc0; --ok:#2fbf55;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{min-height:100vh;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:linear-gradient(#1d1728,#1d1728ee);backdrop-filter:blur(6px);
-  display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2f2742}
+  display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #2f2742}
 header h1{font-size:20px;margin:0;letter-spacing:.5px;flex:1}
 header h1 span{color:#ffd23f}
 .pill{background:var(--panel2);border-radius:999px;padding:6px 11px;font-size:14px;font-weight:700;white-space:nowrap}
-main{max-width:980px;margin:0 auto;padding:14px}
-nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:#1d1728;border-top:1px solid #2f2742;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;padding:10px 0 12px;cursor:pointer}
-nav button b{display:block;font-size:22px;line-height:1.2}
-nav button.on{color:#ffd23f}
+main{max-width:1100px;margin:0 auto;padding:14px}
+nav.bottom{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:#1d1728;border-top:1px solid #2f2742;padding-bottom:env(safe-area-inset-bottom)}
+nav.bottom button{flex:1;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;padding:10px 0 12px;cursor:pointer}
+nav.bottom button b{display:block;font-size:22px;line-height:1.2}
+nav.bottom button.on{color:#ffd23f}
 .view{display:none}.view.on{display:block}
 .btn{border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:800;cursor:pointer;color:#1b1422;background:#ffd23f;box-shadow:0 4px 0 #b8901a}
 .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b8901a}
 .btn:disabled{background:#5a5068;color:#9c92ad;box-shadow:0 4px 0 #3c3449;cursor:not-allowed}
 .btn.alt{background:#7c5cff;color:#fff;box-shadow:0 4px 0 #4d36b3}
-.muted{color:var(--muted)}
-.center{text-align:center}
-/* pull area */
+.btn.sm{padding:7px 12px;font-size:13px}
+.muted{color:var(--muted)} .center{text-align:center}
+h2{margin:6px 0 10px;font-size:19px}
+/* pull */
 .pull-hero{background:radial-gradient(circle at 50% 30%,#3a2d55,#221c2e 70%);border-radius:20px;padding:18px 14px 22px;text-align:center}
 .pull-count{font-size:15px;margin:4px 0 14px}
 .pull-count b{font-size:22px;color:#ffd23f}
 .stage{min-height:380px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center;margin:10px 0 18px}
-.flip{width:220px;height:320px;perspective:900px;cursor:pointer}
+.flip{width:220px;height:320px;perspective:900px;cursor:pointer;position:relative}
 .flip .inner{position:relative;width:100%;height:100%;transition:transform .7s cubic-bezier(.3,1.4,.5,1);transform-style:preserve-3d}
 .flip.open .inner{transform:rotateY(180deg)}
 .flip .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -44,62 +44,109 @@ nav button.on{color:#ffd23f}
 .back{border-radius:16px;background:repeating-linear-gradient(45deg,#3b2a5c 0 12px,#2f2149 12px 24px);border:6px solid #ffd23f;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:900;font-size:26px;color:#ffd23f;text-shadow:0 3px 0 #000}
 .back small{font-size:12px;color:#fff;opacity:.8;text-shadow:none}
-.tapnote{font-size:13px;color:var(--muted);height:18px}
+.newtag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);z-index:3;background:#ffd23f;color:#111;font-weight:900;font-size:12px;padding:3px 10px;border-radius:999px;box-shadow:0 2px 6px #0009;opacity:0;transition:opacity .3s .5s;white-space:nowrap}
+.flip.open .newtag{opacity:1}
+.tapnote{font-size:13px;color:var(--muted);min-height:18px}
 .reveal-msg{font-weight:900;font-size:20px;min-height:28px;margin-top:4px}
 /* card */
 .card{position:relative;width:100%;height:100%;border-radius:16px;padding:8px;background:var(--rc);color:#111;
   box-shadow:0 8px 22px #0008;overflow:hidden;display:flex;flex-direction:column}
-.card .in{flex:1;border-radius:10px;background:#fbf8f2;display:flex;flex-direction:column;overflow:hidden}
+.card .in{flex:1;border-radius:10px;background:#fbf8f2;display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .card .top{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 4px;gap:6px}
 .card .nm{font-weight:900;font-size:14px;line-height:1.1}
 .card .pw{font-weight:900;font-size:12px;white-space:nowrap;color:#b3261e}
-.card .art{margin:0 8px;border-radius:8px;flex:1;min-height:0;position:relative;overflow:hidden;border:2px solid var(--rc)}
-.card .art svg{width:100%;height:100%;display:block}
-.card .line{font-size:10.5px;font-weight:700;padding:4px 8px 0;color:#444;display:flex;justify-content:space-between}
-.card .rar{margin:4px 8px 6px;border-radius:6px;background:var(--rc);color:var(--rt);font-weight:900;font-size:11px;padding:3px 6px;display:flex;justify-content:space-between;align-items:center}
+.card .art{margin:0 8px;border-radius:8px;flex:1;min-height:0;position:relative;overflow:hidden;border:2px solid var(--rc);
+  background:radial-gradient(circle at 50% 40%,#fff,#efe9f7)}
+.card .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:4px}
+.card .art .noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;font-weight:700;color:#a33;padding:8px}
+.card .line{font-size:10.5px;font-weight:700;padding:4px 8px 0;color:#444;display:flex;justify-content:space-between;gap:6px}
+.card .line span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .line span:last-child{white-space:nowrap}
+.card .rar{margin:4px 8px 4px;border-radius:6px;background:var(--rc);color:var(--rt);font-weight:900;font-size:11px;padding:3px 6px;display:flex;justify-content:space-between;align-items:center}
 .card .rar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card .rar span+span{font-size:8px;flex:none;margin-left:4px}
-.card .flav{font-size:10px;font-style:italic;color:#555;padding:0 8px 6px;line-height:1.25;min-height:24px}
+.card .foot{font-size:9.5px;color:#999;padding:0 8px 6px;display:flex;justify-content:space-between}
 .card.r7{animation:glow 1.6s ease-in-out infinite alternate}
 @keyframes glow{from{box-shadow:0 0 10px #ff8a1f88}to{box-shadow:0 0 28px #ffb347}}
-.card.r8::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.55;
+.card.r8::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.45;
   background:linear-gradient(115deg,transparent 20%,#ff2d3d 30%,#ffd23f 40%,#3ccf4e 50%,#3b82f6 60%,#a347e8 70%,transparent 80%);
   background-size:300% 300%;animation:holo 3s linear infinite}
 @keyframes holo{from{background-position:0% 50%}to{background-position:300% 50%}}
 .card.r8{animation:glow8 1.2s ease-in-out infinite alternate}
 @keyframes glow8{from{box-shadow:0 0 12px #ff2d3d99}to{box-shadow:0 0 34px #ff2d3d}}
+.card.undisc{filter:saturate(.15)}
+.ribbon{position:absolute;left:8px;right:8px;top:46%;z-index:2;text-align:center;background:#000b;color:#fff;font-size:11px;font-weight:800;padding:4px;border-radius:6px;pointer-events:none}
 /* collection */
-.toolbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}
-.chip{border:2px solid var(--c);background:transparent;color:var(--text);border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.chip.on{background:var(--c);color:var(--ct)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.slot{position:relative;aspect-ratio:11/16;cursor:pointer}
-.slot.locked .card{filter:grayscale(1) brightness(.25);}
-.slot .cnt{position:absolute;top:-6px;right:-6px;background:#ffd23f;color:#111;border-radius:999px;font-weight:900;font-size:12px;padding:2px 7px;z-index:2;box-shadow:0 2px 4px #0008}
-.slot .q{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900;color:#fff8;z-index:2;pointer-events:none}
-.progress{height:10px;background:#3a3150;border-radius:99px;overflow:hidden;margin:6px 0 14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;scrollbar-width:thin}
+.tabs button{flex:none;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;font-weight:700;background:var(--panel2);color:var(--muted);cursor:pointer}
+.tabs button.on{background:#ffd23f;color:#111}
+.tabs button .n{font-size:11px;opacity:.75;margin-left:4px}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.toolbar input[type=search],.toolbar select{background:#2c2440;color:#fff;border:1px solid #4a3f62;border-radius:8px;padding:8px;font:inherit;font-size:14px;max-width:100%}
+.toolbar input[type=search]{flex:1;min-width:180px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--panel);border-radius:12px;padding:10px 12px;font-size:14px}
+.stat b{font-size:18px}
+.progress{height:10px;background:#3a3150;border-radius:99px;overflow:hidden;margin-top:6px}
 .progress i{display:block;height:100%;background:linear-gradient(90deg,#3ccf4e,#ffd23f,#ff2d3d)}
+.progress.own i{background:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.cell{display:flex;flex-direction:column;gap:6px}
+.slot{position:relative;aspect-ratio:11/16;cursor:pointer}
+.slot .cnt{position:absolute;top:-6px;right:-6px;background:#ffd23f;color:#111;border-radius:999px;font-weight:900;font-size:12px;padding:2px 7px;z-index:3;box-shadow:0 2px 4px #0008}
+.slot .ownmark{position:absolute;top:-6px;left:-6px;background:var(--ok);color:#fff;border-radius:999px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:900;z-index:3;box-shadow:0 2px 4px #0008}
+.ctrls{display:flex;align-items:center;gap:6px}
+.own{flex:1;display:flex;align-items:center;gap:7px;background:var(--panel2);border:2px solid #4a3f62;border-radius:10px;padding:6px 8px;font-size:12.5px;font-weight:700;cursor:pointer;user-select:none;color:var(--text);position:relative}
+.own input{position:absolute;opacity:0;pointer-events:none}
+.own .box{flex:none;width:20px;height:20px;border-radius:6px;border:2px solid #8b7fa6;display:flex;align-items:center;justify-content:center;font-size:14px;color:transparent;background:#1b1626}
+.own.on{border-color:var(--ok);background:#1d3a26}
+.own.on .box{background:var(--ok);border-color:var(--ok);color:#fff}
+.fav{flex:none;width:38px;height:36px;border-radius:10px;border:2px solid #4a3f62;background:var(--panel2);font-size:18px;cursor:pointer;color:#8b7fa6}
+.fav.on{color:#ff4d79;border-color:#ff4d79}
+.serieslist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.stile{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:10px;cursor:pointer;border:2px solid #362c4b}
+.stile img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#fff;flex:none}
+.stile .t{font-weight:800;font-size:15px}
+.stile .s{font-size:12px;color:var(--muted)}
+.check-series{background:var(--panel);border-radius:14px;padding:12px;margin-bottom:12px}
+.check-series h3{margin:0 0 4px;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.check-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #342a48}
+.check-row img{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:8px;flex:none;cursor:pointer}
+.check-row .nm{flex:1;font-size:14px;font-weight:600;min-width:0}
+.check-row .disc{font-size:11px;color:var(--muted);white-space:nowrap}
+.check-row .own{flex:none}
 /* shop */
 .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .item{background:var(--panel);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;border:2px solid #362c4b}
 .item .ic{font-size:38px}
 .item h3{margin:0;font-size:17px}
 .item p{margin:0;font-size:13px;color:var(--muted);flex:1}
-.item .price{font-weight:900}
 .notice{background:#2c2440;border-left:4px solid #ffd23f;border-radius:8px;padding:10px 12px;font-size:13px;margin:14px 0;color:#ddd3ef}
-h2{margin:6px 0 10px;font-size:19px}
 table.odds{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);border-radius:12px;overflow:hidden}
 table.odds td,table.odds th{padding:8px 10px;text-align:left;border-bottom:1px solid #342a48}
 .sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1px solid #0006}
 /* modal */
-.modal{position:fixed;inset:0;background:#000c;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:20px}
-.modal.on{display:flex}
-.modal .big{width:min(78vw,300px);aspect-ratio:11/16}
+.modal{position:fixed;inset:0;background:#000d;z-index:20;display:none;overflow:auto;padding:20px}
+.modal.on{display:block}
+.modal .wrap{max-width:720px;margin:0 auto;display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:flex-start}
+.modal .big{width:min(78vw,300px);aspect-ratio:11/16;flex:none}
+.modal .info{flex:1;min-width:250px;background:var(--panel);border-radius:14px;padding:14px;font-size:14px}
+.modal .info h3{margin:0 0 4px;font-size:20px}
+.modal .info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0}
+.modal .info dt{color:var(--muted)}
+.modal .info dd{margin:0;font-weight:600}
+.modal .info .desc{font-size:13px;color:#d6cce8;line-height:1.45;margin:8px 0}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#ffd23f;color:#111;font-weight:800;padding:10px 16px;border-radius:12px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
 .flash{position:fixed;inset:0;pointer-events:none;z-index:15;opacity:0}
 .flash.go{animation:flash .9s ease-out}
 @keyframes flash{0%{opacity:.85}100%{opacity:0}}
 footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-height:1.5}
+.syncbar{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr))}
+.cell,.slot{min-width:0}
+.own span:last-child{min-width:0;line-height:1.15}
+@media (max-width:480px){ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px} .card .nm{font-size:12px} .card .line{font-size:9.5px} .card .rar{font-size:10px}
+  .own{font-size:11px;padding:5px 6px;gap:5px} .fav{width:34px} .check-row{flex-wrap:wrap} .check-row .nm{flex:1 1 calc(100% - 60px)} .check-row .own{flex:1 1 100%} }
 </style>
 </head>
 <body>
@@ -122,6 +169,7 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
         <button class="btn alt" id="toShopBtn">Get more pulls</button>
       </div>
       <div class="muted" style="font-size:13px;margin-top:12px" id="resetIn"></div>
+      <div class="syncbar"><span id="syncStatus">Loading the official catalogue…</span><span id="imgStatus"></span><button class="btn alt sm" id="syncBtn">Check for new Fugglers</button></div>
     </div>
     <h2 style="margin-top:20px">Pull odds</h2>
     <table class="odds" id="oddsTable"></table>
@@ -129,16 +177,23 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
 
   <!-- COLLECTION -->
   <section class="view" id="v-col">
-    <h2>Your collection</h2>
-    <div class="muted" id="colStats"></div>
-    <div class="progress"><i id="colBar" style="width:0"></i></div>
-    <div class="toolbar" id="filters"></div>
-    <div class="toolbar">
-      <select id="seriesSel" style="background:#2c2440;color:#fff;border:1px solid #4a3f62;border-radius:8px;padding:6px;font:inherit;font-size:13px;max-width:60vw"></select>
-      <label class="muted" style="font-size:13px"><input type="checkbox" id="ownedOnly"> Owned only</label>
-      <button class="btn alt" style="padding:7px 12px;font-size:13px;margin-left:auto" id="scrapAllBtn">Scrap all extra copies</button>
+    <div class="stats">
+      <div class="stat">Real-life collection: <b id="ownStat">0</b><div class="progress own"><i id="ownBar" style="width:0"></i></div></div>
+      <div class="stat">Discovered in game: <b id="discStat">0</b><div class="progress"><i id="discBar" style="width:0"></i></div></div>
     </div>
-    <div class="grid" id="grid"></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="toolbar" id="searchBar">
+      <input type="search" id="q" placeholder="Search name, series, colour, rarity or size…">
+      <select id="fSeries" aria-label="Series"></select>
+      <select id="fRarity" aria-label="Rarity"></select>
+      <select id="fSize" aria-label="Size"></select>
+      <select id="fColor" aria-label="Colour"></select>
+    </div>
+    <div class="toolbar" id="extraBar">
+      <span class="muted" id="resultCount" style="font-size:13px"></span>
+      <button class="btn alt sm" style="margin-left:auto" id="scrapAllBtn">Scrap all extra game copies</button>
+    </div>
+    <div id="colBody"></div>
   </section>
 
   <!-- SHOP -->
@@ -151,265 +206,392 @@ footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-hei
     <div class="shop" id="coinShop"></div>
   </section>
 
-  <footer>Fan-made card game. Not affiliated with or endorsed by ZURU or Spin Master.<br>Fuggler and character names belong to their owners. Card art is original and drawn by the app.<br>Card list and prices: official Fuggler store and collection tracker (USD, Dec 2026). * = retired, priced as the same format in the store today.</footer>
+  <footer>Fan-made card game. Not affiliated with or endorsed by ZURU, Spin Master or Libertas Brands.<br>
+  FUGGLER™ is a trademark of Libertas IP Limited. Character names, series and photos come from the official collection page and are loaded from fuggler.com; they belong to their owners.<br>
+  Prices: official fuggler.com store (USD). “est.” = series not sold in the store today, priced as the same format.</footer>
 </main>
 
-<nav>
+<nav class="bottom">
   <button class="on" data-v="pull"><b>🎴</b>Pull</button>
   <button data-v="col"><b>📚</b>Collection</button>
   <button data-v="shop"><b>🛒</b>Shop</button>
 </nav>
 
-<div class="modal" id="modal"><div class="big" id="modalCard"></div><div id="modalInfo" class="center"></div>
-  <div style="display:flex;gap:10px"><button class="btn alt" id="scrapOne">Scrap 1 copy</button><button class="btn" id="closeModal">Close</button></div></div>
+<div class="modal" id="modal"><div class="wrap"><div class="big" id="modalCard"></div><div class="info" id="modalInfo"></div></div></div>
 <div class="flash" id="flash"></div>
 <div class="toast" id="toast"></div>
 
+<script src="catalog.js"></script>
 <script>
-// ---------- Rarities ----------
-const RARITIES = [
-  null,
-  {n:"Junk / Inferior", c:"#5b5b5b", t:"#fff", w:30,  coin:1,   pw:[5,15]},
-  {n:"Common",          c:"#f2f2f2", t:"#111", w:25,  coin:2,   pw:[15,30]},
-  {n:"Uncommon",        c:"#3ccf4e", t:"#08240d", w:18, coin:4,  pw:[30,50]},
-  {n:"Rare",            c:"#3b82f6", t:"#fff", w:12,  coin:8,   pw:[50,75]},
-  {n:"Very Rare",       c:"#4f46e5", t:"#fff", w:7,   coin:15,  pw:[75,100]},
-  {n:"Epic",            c:"#a347e8", t:"#fff", w:4.5, coin:30,  pw:[100,140]},
-  {n:"Legendary",       c:"#ff8a1f", t:"#2a1200", w:2.5,coin:60,  pw:[140,190]},
-  {n:"Mythic",          c:"#ff2d3d", t:"#fff", w:1,   coin:150, pw:[190,250]},
-];
+"use strict";
+const COLLECTION_URL="https://fuggler.com/pages/collection";
+const STORE_URL="https://fuggler.com/products.json?limit=250";
 
-// ---------- Official Fuggler catalogue ----------
-// Source: fuggler.com official store (products.json, prices in USD) + fuggler.com/pages/collection (official collection tracker).
-// [name, series, price USD, format, retired]. Retired = no longer in the official store; priced at the store's current price for the same format.
-const RAW = [["Stinkin Inkin","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Trunkles","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Yeti Betty","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Cap’n Blathering Barry","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Funky Frogington","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Newton Mandurr","Bigg Chunky Fuggs",44.99,"Bigg Chunky Fugg",0],["Dunkie","Bigg Nuggets",33.99,"Bigg Nuggets plush",0],["Nuggles","Bigg Nuggets",33.99,"Bigg Nuggets plush",0],["Grinny Gary","Bigg Nuggets",33.99,"Bigg Nuggets plush",0],["Ronald","Bigg Nuggets",33.99,"Bigg Nuggets plush",0],["Fuggbieb","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Fugglisa","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Mr. Fugg","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Eyelish","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Fugrat","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Lady Fugg","Fugg Stars S2",15.99,"Fugg Stars S2 plush",0],["Wrinkle McStinkles","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Yawper","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Cheezee Grey","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Wide Eyed Cat","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Cheezee White","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Stinkface","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Wrinkle McStinkles Grey","Alley Cats Keyrings",12.49,"5\" plush keyring",0],["Whole Set of 6","Alley Cats Keyrings",64.49,"Boxed set of 6",0],["Wrinkle McStinkles","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Shameless Goof","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Rabid Rabbit","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Sir Belch","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Sir Nobbynuts","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Oogah Boogah","Nipple Fuggs / Buffies",14.99,"9\" plush",0],["Stinkface","Fugglercorns",14.99,"9\" plush",0],["Rabid Rabbit","Fugglercorns",14.99,"9\" plush",0],["Wrinkle McStinkles","Fugglercorns",14.99,"9\" plush",0],["Mr Screech","Fugglercorns",14.99,"9\" plush",0],["Oogah Boogah","Fugglercorns",14.99,"9\" plush",0],["Sasquoosh","Fugglercorns",14.99,"9\" plush",0],["Lord Long Ears","Baby Baddies Keyrings",12.49,"5\" plush keyring",0],["Munch Munch","Baby Baddies Keyrings",12.49,"5\" plush keyring",0],["Wide Eyed Weirdo","Baby Baddies Keyrings",12.49,"5\" plush keyring",0],["Wide Eyed Weirdo Monochrome","Baby Baddies Keyrings",12.49,"5\" plush keyring",0],["Whole Set of 6","Baby Baddies Keyrings",70.99,"Boxed set of 6",0],["Snowgah Boogah","Festive Fuggs",15.99,"9\" plush",0],["Sasquooshmas Tree","Festive Fuggs",15.99,"9\" plush",0],["Keith Wreathington","Festive Fuggs",15.99,"9\" plush",0],["Sasquinch","Festive Fuggs",15.99,"9\" plush",0],["Annoyed Alien Leopard","Baddies",16.99,"9\" plush",0],["Wide Eyed Weirdo","Baddies",16.99,"9\" plush",0],["Munch Munch","Baddies",16.99,"9\" plush",0],["Annoyed Alien Neon Green","Baddies",16.99,"9\" plush",0],["Lord Long Ears","Baddies",16.99,"9\" plush",0],["Rabid Rabbit","Baddies",16.99,"9\" plush",0],["Drivethru Drew","Fugg Nuggets",8.99,"Mini plush keyring",0],["Happy Neil","Fugg Nuggets",8.99,"Mini plush keyring",0],["Lil'Donnie","Fugg Nuggets",8.99,"Mini plush keyring",0],["Lil'Ron","Fugg Nuggets",8.99,"Mini plush keyring",0],["Nuggler","Fugg Nuggets",8.99,"Mini plush keyring",0],["Gold Nuggler","Fugg Nuggets",8.99,"Mini plush keyring",0],["Whole Set of 6","Fugg Nuggets",46.49,"Boxed set of 6",0],["Cheer Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Togetherness Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Grumpy Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Share Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Funshine Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Good Luck Bear","Care Bears Keyrings",12.49,"5\" plush keyring",0],["Whole Set of 6","Care Bears Keyrings",69.49,"Boxed set of 6",0],["Sasquoosh/Stinkface/Squooshface","Bouquet",29.49,"Plush bouquet gift set",0],["Munch Munch/Reek-O/Munch-O","Bouquet",29.49,"Plush bouquet gift set",0],["Rabid Rabbit/Sir Nobbynuts/Nobbybits","Bouquet",29.49,"Plush bouquet gift set",0],["Annoyed Alien Red","Love Fuggs S2",14.49,"9\" plush",0],["Wide Eyed Weirdo Pink","Love Fuggs S2",14.49,"9\" plush",0],["Grumpy Grumps","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Cod Father","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Oogah Boogah","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Chuckles","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Annoyed Alien","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Sickening Sloth","Bigg Fuggs S2",39.49,"Bigg Fugg plush",0],["Teddybear Nightmare & Rabid Rabbit","Wedding Fuggs",17.49,"9\" plush",1],["SpongeBob","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Patrick Star","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Plankton","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Squidward","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Gary The Snail","SpongeBob Keyrings",12.49,"5\" plush keyring",0],["Cheer Bear","Care Bears",21.49,"9\" licensed plush",0],["Togetherness Bear","Care Bears",21.49,"9\" licensed plush",0],["Grumpy Bear","Care Bears",21.49,"9\" licensed plush",0],["Share Bear","Care Bears",21.49,"9\" licensed plush",0],["Fleeting Fartlet","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Rhymer McSlimer","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Greazee","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Gunky Goober","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Chunky McDunky","Fugg Stars S1",21.49,"Fugg Stars S1 plush",0],["Yawper","Alley Cats",17.49,"9\" plush",0],["Stinkface","Alley Cats",17.49,"9\" plush",0],["Wrinkle McStinkles","Alley Cats",17.49,"9\" plush",0],["Cheezee (White)","Alley Cats",17.49,"9\" plush",0],["Cheezee (Slate Blue)","Alley Cats",17.49,"9\" plush",0],["Wide Eyed Weirdo","Alley Cats",17.49,"9\" plush",0],["Dernut","Fuggalicious",17.49,"9\" plush",1],["Sashimmay","Fuggalicious",17.49,"9\" plush",1],["Wacko Tacko","Fuggalicious",17.49,"9\" plush",1],["Tina Weina","Fuggalicious",17.49,"9\" plush",1],["Mr Needles","Old Fogies",17.49,"9\" plush",0],["Gabby Gibbler","Old Fogies",17.49,"9\" plush",0],["Rabid Rabbit","Old Fogies",17.49,"9\" plush",0],["Squidge","Old Fogies",17.49,"9\" plush",0],["Captain Cardiac","Old Fogies",17.49,"9\" plush",0],["Oogah Boogah","Old Fogies",17.49,"9\" plush",0],["Rabid Rabbit","Baby Pinkles",8.99,"Mini plush keyring",0],["Sasquoosh","Baby Pinkles",8.99,"Mini plush keyring",0],["Winged Bat","Baby Pinkles",8.99,"Mini plush keyring",0],["Wide Eyed Screech","Baby Pinkles",8.99,"Mini plush keyring",0],["Whole Set of 6","Baby Pinkles",42.99,"Boxed set of 6",0],["Sir Splodge-A-Lot","Fugg Life",17.49,"9\" plush",0],["Sasquoosh","Fugg Life",17.49,"9\" plush",0],["Chum Chum","Fugg Life",17.49,"9\" plush",0],["Sir Belch","Fugg Life",17.49,"9\" plush",0],["Munch Munch","Fugg Life",17.49,"9\" plush",0],["Squidge (Grey)","Fugg Life",17.49,"9\" plush",0],["Squidge (Yellow)","Fugg Life",17.49,"9\" plush",0],["Buttercup","Powerpuff Girls",21.49,"9\" licensed plush",0],["Mojo Jojo","Powerpuff Girls",21.49,"9\" licensed plush",0],["Blossom","Powerpuff Girls",21.49,"9\" licensed plush",0],["Gaptooth McGoo","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Screech","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Oogah Boogah","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Old Tooth (Swirl)","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Mr Buttons (Pink)","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Rabid Rabbit","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Shameless Goof","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Wrinkle McStinkles","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Sir Splodge-A-Lot","Bigg Fugg S1",47.49,"Bigg Fugg plush",0],["Annoyed Alien","Mini Rascals",12.49,"Mini plush",1],["Annoyed Alien","Butt Ugly Pets",17.49,"9\" plush",0],["Cheeky Chonky","Butt Ugly Pets",17.49,"9\" plush",0],["Uncladimir Tootin","Butt Ugly Pets",17.49,"9\" plush",0],["Reek-O","Butt Ugly Pets",17.49,"9\" plush",0],["Yawper","Butt Ugly Pets",17.49,"9\" plush",0],["Mr. Buttons","Butt Ugly Pets",17.49,"9\" plush",0],["Cheezee","Butt Ugly Pets",17.49,"9\" plush",0],["Count Underoo McGoo","Butt Ugly Pets",17.49,"9\" plush",0],["Cod Father","Butt Ugly Pets",17.49,"9\" plush",0],["Squidge (Hairless Rat)","Butt Ugly Pets",17.49,"9\" plush",0],["Oogah Boogah","Butt Ugly Pets",17.49,"9\" plush",0],["Munch Munch Black","Fart Face",17.49,"9\" plush",1],["Suspicious Fox Brown Chase","Fart Face",17.49,"9\" plush",1],["Annoyed Alien Purple","Fart Face",17.49,"9\" plush",1],["Wide Eyed Weirdo Multi","Fart Face",17.49,"9\" plush",1],["Reek-O","Hairy Fuggs",17.49,"9\" plush",0],["Squidge","Hairy Fuggs",17.49,"9\" plush",0],["Sir Belch","Hairy Fuggs",17.49,"9\" plush",0],["Screech","Hairy Fuggs",17.49,"9\" plush",0],["Old Tooth","Hairy Fuggs",17.49,"9\" plush",0],["Gnawing Terror","Hairy Fuggs",17.49,"9\" plush",0],["Munch Munch","Hairy Fuggs",17.49,"9\" plush",0],["Sasquoosh","Hairy Fuggs",17.49,"9\" plush",0],["Oogah Boogah (Balding Grey)","Hairy Fuggs",17.49,"9\" plush",0],["Oogah Boogah (Hairy Tongue)","Hairy Fuggs",17.49,"9\" plush",0],["Gaptooth Weirdo","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Mr Screech","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Reekalien","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Rabid Tooth","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Squidgetooth McGoo","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Grinneroo McGoo","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Captain Undergrin","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Munch Tooth","Misfit Monsters",17.49,"9\" plush (2-pack box)",0],["Reek-O","Fugg Family",17.49,"9\" plush",1],["Stinkface","Fugg Family",17.49,"9\" plush",1],["Grin Grin Purple","Budgie Fugglers",17.49,"9\" plush",1],["Wide Eyed Weirdo Black","Budgie Fugglers",17.49,"9\" plush",1],["Count Underoo McGoo Green","Budgie Fugglers",17.49,"9\" plush",1],["Squidge Yellow","Budgie Fugglers",17.49,"9\" plush",1],["Rabid Rabbit Multi","Budgie Fugglers",17.49,"9\" plush",1],["Annoyed Alien Leopard","Budgie Fugglers",17.49,"9\" plush",1],["Annoyed Alien Grey","Budgie Fugglers",17.49,"9\" plush",1],["Mr Buttons Pink","Budgie Fugglers",17.49,"9\" plush",1],["Sketchy Squirrel Grey","Budgie Fugglers",17.49,"9\" plush",1],["Reek-O Purple","Budgie Fugglers",17.49,"9\" plush",1],["Stinkface Ombre","Budgie Fugglers",17.49,"9\" plush",1],["Sir Splodge-A-Lot","Chaos Crew",11.49,"9\" plush",0],["Cod Father","Chaos Crew",11.49,"9\" plush",0],["Indecisive Monster","Chaos Crew",11.49,"9\" plush",0],["Squidge","Chaos Crew",11.49,"9\" plush",0],["Stinkface","Chaos Crew",11.49,"9\" plush",0],["Grin Grin","Chaos Crew",11.49,"9\" plush",0],["Frodo","Lord of the Rings",21.49,"9\" licensed plush",1],["Gollum","Lord of the Rings",21.49,"9\" licensed plush",1],["Gandalf","Lord of the Rings",21.49,"9\" licensed plush",1],["Sketchy Squirrel","Vacay Vibes",17.49,"9\" plush",0],["Reek-O","Vacay Vibes",17.49,"9\" plush",0],["Mr Needles","Vacay Vibes",17.49,"9\" plush",0],["Hedge Grog","Vacay Vibes",17.49,"9\" plush",0],["Rabid Rabbit","Vacay Vibes",17.49,"9\" plush",0],["Sir Splodge-A-Lot","Vacay Vibes",17.49,"9\" plush",0],["Mr Buttons","Vacay Vibes",17.49,"9\" plush",0],["Greedy Grinner","Vacay Vibes",17.49,"9\" plush",0],["Cod Father","Vacay Vibes",17.49,"9\" plush",0],["Munch Munch","Vacay Vibes",17.49,"9\" plush",0],["Smiley O'Riley","Vacay Vibes",17.49,"9\" plush",0],["Hedge Grog Brown","New Fuggs on the Block",17.49,"9\" plush",0],["Mr Needles Cream","New Fuggs on the Block",17.49,"9\" plush",0],["Sir Splodge-A-Lot Brown","New Fuggs on the Block",17.49,"9\" plush",0],["Greedy Grinner Blue","New Fuggs on the Block",17.49,"9\" plush",0],["Smiley O'Riley Yellow","New Fuggs on the Block",17.49,"9\" plush",0],["Captain Cardiac","New Fuggs on the Block",17.49,"9\" plush",0],["Sir Nobbynuts","New Fuggs on the Block",17.49,"9\" plush",0],["Scaresome Square Bear","New Fuggs on the Block",17.49,"9\" plush",0],["Cod Father","New Fuggs on the Block",17.49,"9\" plush",0],["Lord Long Ears","New Fuggs on the Block",17.49,"9\" plush",0],["Wide Eyed Weirdo","Love Fugg",17.49,"9\" plush",1],["Superman","DC",21.49,"9\" licensed plush",1],["Joker","DC",21.49,"9\" licensed plush",1],["Grin Grin","Gold Fuggs",17.49,"9\" plush",0],["Reek-O","Gold Fuggs",17.49,"9\" plush",0],["Sir Splodge-A-Lot","Gold Fuggs",17.49,"9\" plush",0],["Mr Needles","Gold Fuggs",17.49,"9\" plush",0],["Shameless Goof","Gold Fuggs",17.49,"9\" plush",0],["Grumpy Grumps","Gold Fuggs",17.49,"9\" plush",0],["Gnawing Terror","Gold Fuggs",17.49,"9\" plush",0],["Teddy Bear Nightmare","Gold Fuggs",17.49,"9\" plush",0],["Hedge Grog","Gold Fuggs",17.49,"9\" plush",0],["Donatello (Limited Edition)","Teenage Mutant Ninja Turtles",21.49,"9\" licensed plush",1],["Michaelangelo (Limited Edition)","Teenage Mutant Ninja Turtles",21.49,"9\" licensed plush",1],["Raphael (Limited Edition)","Teenage Mutant Ninja Turtles",21.49,"9\" licensed plush",1],["Leonardo (Limited Edition)","Teenage Mutant Ninja Turtles",21.49,"9\" licensed plush",1],["Hedge Grog","Keyrings S5",12.49,"5\" plush keyring",1],["Splodge Brown","Keyrings S5",12.49,"5\" plush keyring",1],["Cod Father Blue","Keyrings S5",12.49,"5\" plush keyring",1],["Lord Long Ears Pink","Keyrings S5",12.49,"5\" plush keyring",1],["Scaresome Square Bear","Keyrings S5",12.49,"5\" plush keyring",1],["Mr Needles","Keyrings S5",12.49,"5\" plush keyring",1],["Sir Nobbynuts Yellow","Keyrings S5",12.49,"5\" plush keyring",1],["Grin Grin Purple","Keyrings S4",12.49,"5\" plush keyring",1],["Annoyed Alien","Keyrings S4",12.49,"5\" plush keyring",1],["Count Underoo McGoo","Keyrings S4",12.49,"5\" plush keyring",1],["Squidge Yellow","Keyrings S4",12.49,"5\" plush keyring",1],["Wide Eyed Weirdo","Keyrings S4",12.49,"5\" plush keyring",1],["Count Underoo McGoo Green","Keyrings S4",12.49,"5\" plush keyring",1],["Mr Buttons","Keyrings S3",12.49,"5\" plush keyring",1],["Sasquoosh","Keyrings S3",12.49,"5\" plush keyring",1],["Gaptooth McGoo","Keyrings S3",12.49,"5\" plush keyring",1],["Indecisive Monster","Keyrings S3",12.49,"5\" plush keyring",1],["Screech","Keyrings S3",12.49,"5\" plush keyring",1],["Munch Munch","Keyrings S3",12.49,"5\" plush keyring",1],["Reek-O","Keyrings S3",12.49,"5\" plush keyring",1],["Grin Grin","Keyrings S3",12.49,"5\" plush keyring",1],["Oogah Boogah","Keyrings S3",12.49,"5\" plush keyring",1],["Munch Munch","Keyrings S2",12.49,"5\" plush keyring",1],["Old Tooth","Keyrings S2",12.49,"5\" plush keyring",1],["Oogah Boogah","Keyrings S2",12.49,"5\" plush keyring",1],["Sasquoosh","Keyrings S2",12.49,"5\" plush keyring",1],["Squidge Green","Keyrings S2",12.49,"5\" plush keyring",1],["Squidge Yellow","Keyrings S2",12.49,"5\" plush keyring",1],["Screech","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Mr Needles","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Greedy Grinner Pink","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Wide Eyed Weirdo","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Sasquoosh Blue","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Rabid Rabbit White","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Reek-O Orange","Baby Fuggs S4",12.49,"Baby Fugg 5\" plush",1],["Munch Munch","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Oogah Boogah","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Sasquoosh","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Wide Eyed Weirdo","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Screech","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Rabid Rabbit","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Cod Father","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Shameless Goof","Baby Fuggs S3",12.49,"Baby Fugg 5\" plush",1],["Wide Eyed Weirdo Blue","Laboratory Misfits",17.49,"9\" plush",0],["Sasquoosh Red","Laboratory Misfits",17.49,"9\" plush",0],["Annoyed Alien Black","Laboratory Misfits",17.49,"9\" plush",0],["Gaptooth McGoo Blue","Laboratory Misfits",17.49,"9\" plush",0],["Rabid Rabbit Multi","Laboratory Misfits",17.49,"9\" plush",0],["Munch Munch","Laboratory Misfits",17.49,"9\" plush",0],["Old Tooth","Laboratory Misfits",17.49,"9\" plush",0],["SpongeBob","SpongeBob Squarepants",21.49,"9\" licensed plush",1],["Patrick","SpongeBob Squarepants",21.49,"9\" licensed plush",1],["Count Underoo McGoo Orange","Dog Toys",18.49,"Plush dog toy",0],["Grin Grin","Dog Toys",18.49,"Plush dog toy",0],["Hedge Grog Brown","Dog Toys",18.49,"Plush dog toy",0],["Count Underoo McGoo Green","Dog Toys",18.49,"Plush dog toy",0],["LM Old Tooth Tie-Dye-Grin Grin","Dog Toys",18.49,"Plush dog toy",0],["Gaptooth McGoo","Dog Toys",18.49,"Plush dog toy",0],["Old Tooth","Dog Toys",18.49,"Plush dog toy",0],["Oogah Boogah","Dog Toys",18.49,"Plush dog toy",0],["Mr Needles","Dog Toys",18.49,"Plush dog toy",0],["Christmas Advent Calendar","Specials",40.99,"Advent calendar gift set",0],["Licensed Collab Plastic Keychain","Specials",5.99,"Plastic keychain (random)",0],["Spray Can Capsule Figure","Specials",10.49,"Plastic capsule figure (random)",0],["Alley Cat White","MAX Alley Cats",11.49,"MAX building blocks",0],["Alley Cat Grey","MAX Alley Cats",11.49,"MAX building blocks",0],["Alley Cat Brown","MAX Alley Cats",11.49,"MAX building blocks",0],["Alley Cat Pink","MAX Alley Cats",11.49,"MAX building blocks",0],["Munch Munch","MAX Premium",9.99,"MAX building blocks",0],["Squidge","MAX Premium",9.99,"MAX building blocks",0],["Fearsome Bat","MAX Premium",9.99,"MAX building blocks",0],["Oogah Boogah","MAX Premium",9.99,"MAX building blocks",0],["Greazee","MAX Fugg Stars",11.49,"MAX building blocks",0],["Fleeting Fartlet","MAX Fugg Stars",11.49,"MAX building blocks",0],["Chunky McDunky","MAX Fugg Stars",11.49,"MAX building blocks",0],["Rabid Rabbit","MAX Baddies",11.49,"MAX building blocks",0],["Annoyed Alien","MAX Baddies",11.49,"MAX building blocks",0],["Wide Eyed Weirdo","MAX Baddies",11.49,"MAX building blocks",0],["Munch Munch","MAX Baddies",11.49,"MAX building blocks",0]];
-// Rarity comes only from price: the more it costs, the rarer the card.
-function tierFor(p){ return p<10?1 : p<13?2 : p<16?3 : p<18?4 : p<30?5 : p<40?6 : p<48?7 : 8; }
-const FOOD={"Dernut":"🍩","Sashimmay":"🍣","Wacko Tacko":"🌮","Tina Weina":"🌭"};
-
-const FLAVOR = [
-  "Smells faintly of old socks.","Its teeth are suspiciously human.","Sleeps with one eye open. The other one too.",
-  "Do not feed after midnight. Or before.","Loves hugs. Hugs do not love it back.","Found under your bed. Refuses to leave.",
-  "Has never brushed. Not once.","Grins at you from across the room.","Allergic to being cute.","Makes noises when nobody's looking.",
-  "Collects lost buttons and lost dreams.","Its mum thinks it's beautiful.","Will trade you for a sandwich.","Stitched together with spite."
+// ---------- Rarities (custom gameplay system: rarity follows the official price) ----------
+const RARITIES=[null,
+  {n:"Junk / Inferior",c:"#5b5b5b",t:"#fff",w:30,coin:1,pw:[5,15],range:"under $10"},
+  {n:"Common",c:"#f2f2f2",t:"#111",w:25,coin:2,pw:[15,30],range:"$10 – $12.99"},
+  {n:"Uncommon",c:"#3ccf4e",t:"#08240d",w:18,coin:4,pw:[30,50],range:"$13 – $16.99"},
+  {n:"Rare",c:"#3b82f6",t:"#fff",w:12,coin:8,pw:[50,75],range:"$17 – $17.99"},
+  {n:"Very Rare",c:"#4f46e5",t:"#fff",w:7,coin:15,pw:[75,100],range:"$18 – $24.99"},
+  {n:"Epic",c:"#a347e8",t:"#fff",w:4.5,coin:30,pw:[100,140],range:"$25 – $34.99"},
+  {n:"Legendary",c:"#ff8a1f",t:"#2a1200",w:2.5,coin:60,pw:[140,190],range:"$35 – $44.99"},
+  {n:"Mythic",c:"#ff2d3d",t:"#fff",w:1,coin:150,pw:[190,250],range:"$45 and up"},
 ];
+function tierFor(p){return p<10?1:p<13?2:p<17?3:p<18?4:p<25?5:p<35?6:p<45?7:8}
 
 // ---------- Helpers ----------
+const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)];
 function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
-function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function niceCase(s){
+  s=String(s).replace(/\s+/g," ").trim();
+  if(s!==s.toUpperCase()) return s;
+  return s.toLowerCase().replace(/(^|[\s\-\/&(])([a-z])/g,(m,a,b)=>a+b.toUpperCase())
+    .replace(/\bMc([a-z])/g,(m,a)=>"Mc"+a.toUpperCase()).replace(/\bO'([a-z])/g,(m,a)=>"O'"+a.toUpperCase())
+    .replace(/\bLil'([a-z])/g,(m,a)=>"Lil'"+a.toUpperCase()).replace(/\bLm\b/g,"LM").replace(/\bDc\b/g,"DC")
+    .replace(/\b(S\d)\b/gi,m=>m.toUpperCase()).replace(/\bOf The\b/g,"of the").replace(/\bOn The\b/g,"on the");
+}
+function seriesName(s){const t=String(s).trim();return t.length<=4?t.toUpperCase():niceCase(t)}
+function img(url,w){if(!url)return"";let u=url.startsWith("//")?"https:"+url:url;u=u.replace(/&amp;/g,"&");
+  if(/[?&]width=\d+/.test(u))u=u.replace(/([?&])width=\d+/,"$1width="+w);else u+=(u.includes("?")?"&":"?")+"width="+w;return u}
+const CARD_W=360, BIG_W=900;
+const COLORS=["white","grey","gray","pink","yellow","green","blue","red","black","purple","orange","brown","cream","multi","neon green","monochrome","slate blue","ombre","tie-dye","leopard","gold","swirl","pastel","rainbow"];
 
-const CARDS = RAW.map((r,i)=>{
-  const [name,series,price,fmt,retired]=r; const tier=tierFor(price); const R=RARITIES[tier];
-  const id=(series+"|"+name).toLowerCase().replace(/[^a-z0-9|]+/g,"-");
-  const rnd=rng(hash(id)); const power=Math.round(R.pw[0]+rnd()*(R.pw[1]-R.pw[0]));
-  return {id,no:i+1,name,variant:"",series,fmt,price,retired:!!retired,r:tier,food:FOOD[name],power,flav:FLAVOR[hash(id+"f")%FLAVOR.length]};
-});
-const BY_ID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
+// ---------- Catalogue (official collection page) ----------
+const CAT_KEY="fuggPulls.catalog.v1";
+let CATALOG=SNAPSHOT, CATALOG_SRC="built-in copy of the official page ("+SNAPSHOT.fetched+")";
+try{const c=JSON.parse(localStorage.getItem(CAT_KEY)||"null"); if(c&&c.chars&&c.chars.length){CATALOG=c;CATALOG_SRC="official page, imported "+new Date(c.fetchedAt).toLocaleString()}}catch(e){}
+let PRICES=JSON.parse(localStorage.getItem("fuggPulls.prices.v1")||"null")||{};
 
-// ---------- Original monster art ----------
-const PALETTE=["#e8b04a","#7fc8a9","#d9776b","#9b8fd6","#e6c7a1","#88b04b","#c97bb6","#6fa8dc","#c8a26b","#a3c4bc","#e39b5f","#b5a0e0","#d4d07a","#8fbf9f"];
-function monsterSVG(card){
-  const base=card.name.toLowerCase().replace(/\(|\)/g,"").replace(/\b(white|grey|gray|pink|yellow|green|blue|red|black|purple|orange|brown|cream|multi|neon|monochrome|slate|ombre|tie-dye|leopard|gold|swirl|chase|limited|edition|balding|hairy|tongue|hairless|rat)\b/g,"").replace(/\s+/g," ").trim();
-  const r=rng(hash(base)); const v=(card.name+" "+card.series).toLowerCase();
-  let body=PALETTE[Math.floor(r()*PALETTE.length)];
-  let belly=PALETTE[Math.floor(r()*PALETTE.length)];
-  const COL={white:"#f4f1ea",grey:"#9a9a9a",gray:"#9a9a9a",pink:"#f0a3c4",yellow:"#f5d94a",green:"#7fcf6a",blue:"#79b4ef",red:"#e0564f",black:"#3a3540",purple:"#a27fe0",orange:"#f39a3d",brown:"#9a6b45",cream:"#f1e3c2","slate blue":"#6f86a8","neon green":"#7dff4a",monochrome:"#cfcfcf"};
-  const lname=card.name.toLowerCase();
-  for(const k of Object.keys(COL)) if(new RegExp("\\b"+k+"\\b").test(lname)) body=COL[k];
-  if(/multi|ombre|tie-dye|swirl/.test(lname)) body="url(#rb"+card.id.replace(/[^a-z0-9]/g,"")+")";
-  if(v.includes("pastel")){body="#cdb4f0";belly="#fbe2ef"}
-  const gold=/\bgold/.test(v); if(gold){body="url(#gold)";belly="#fff1b8"}
-  const glow=false; if(glow){body="#b8ff6a";belly="#eaffc9"}
-  const leopard=v.includes("leopard");
-  const sky=["#fff3d6","#e3f1ff","#f3e8ff","#e6ffe9","#ffe6e6"][Math.floor(r()*5)];
-  const bg=glow?"#10261a":(card.r>=7?"#2a1a05":sky);
-  const uid=card.id.replace(/[^a-z0-9]/g,"");
-  const ear=Math.floor(r()*4); const bw=62+r()*14, bh=70+r()*10;
-  let s=`<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><defs>
-  <filter id="fur${uid}"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="${hash(card.name)%99}"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
-  <linearGradient id="rb${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7eb6"/><stop offset=".33" stop-color="#ffd23f"/><stop offset=".66" stop-color="#5fd3a5"/><stop offset="1" stop-color="#7a8cff"/></linearGradient>
-  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset=".45" stop-color="#e8b923"/><stop offset=".7" stop-color="#b8860b"/><stop offset="1" stop-color="#ffe680"/></linearGradient>
-  <radialGradient id="bg${uid}"><stop offset="0" stop-color="${card.r>=7?'#ffcf5a':'#ffffff'}" stop-opacity=".9"/><stop offset="1" stop-color="${bg}"/></radialGradient>
-  </defs><rect width="200" height="200" fill="url(#bg${uid})"/>`;
-  if(card.r>=7){for(let i=0;i<12;i++){const a=i*30*Math.PI/180;s+=`<path d="M100 105 L${100+Math.cos(a)*160} ${105+Math.sin(a)*160} L${100+Math.cos(a+.2)*160} ${105+Math.sin(a+.2)*160}Z" fill="#fff" opacity=".12"/>`}}
-  s+=`<g filter="url(#fur${uid})">`;
-  // ears / horns
-  if(ear===0) s+=`<ellipse cx="${100-bw*.6}" cy="40" rx="12" ry="30" fill="${body}" transform="rotate(-20 ${100-bw*.6} 40)"/><ellipse cx="${100+bw*.6}" cy="40" rx="12" ry="30" fill="${body}" transform="rotate(20 ${100+bw*.6} 40)"/>`;
-  if(ear===1) s+=`<circle cx="${100-bw*.75}" cy="62" r="16" fill="${body}"/><circle cx="${100+bw*.75}" cy="62" r="16" fill="${body}"/>`;
-  if(card.name.includes("Long Ears")||card.name.includes("Rabbit")) s+=`<ellipse cx="72" cy="22" rx="11" ry="42" fill="${body}" transform="rotate(-12 72 22)"/><ellipse cx="128" cy="22" rx="11" ry="42" fill="${body}" transform="rotate(12 128 22)"/>`;
-  if(card.name.includes("Bat")) s+=`<path d="M40 110 L2 70 L18 120 L4 150 L45 135Z" fill="#4a3b5c"/><path d="M160 110 L198 70 L182 120 L196 150 L155 135Z" fill="#4a3b5c"/>`;
-  s+=`<ellipse cx="100" cy="112" rx="${bw}" ry="${bh}" fill="${body}"/>`;
-  s+=`<ellipse cx="100" cy="150" rx="${bw*.6}" ry="${bh*.42}" fill="${belly}" opacity=".85"/>`;
-  s+=`</g>`;
-  if(ear===2) s+=`<path d="M78 52 L70 20 L90 46Z M122 52 L130 20 L110 46Z" fill="#f4ecd8" stroke="#0003"/>`;
-  if(ear===3) s+=`<path d="M100 44 q-6 -22 6 -30 q-2 14 4 28Z" fill="${body}"/>`;
-  if(leopard){for(let i=0;i<14;i++){const x=55+r()*90,y=60+r()*100;s+=`<ellipse cx="${x}" cy="${y}" rx="6" ry="4" fill="none" stroke="#3a2510" stroke-width="2.5" opacity=".7"/>`}}
-  // eyes – mismatched
-  const e1=10+r()*10, e2=7+r()*14, ex=22+r()*8, ey=88+r()*10;
-  const lid=r()<.5;
-  s+=`<circle cx="${100-ex}" cy="${ey}" r="${e1}" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="${100+ex}" cy="${ey-4+r()*8}" r="${e2}" fill="#fff" stroke="#222" stroke-width="2"/>`;
-  const p1=e1*.42,p2=e2*.42;
-  s+=`<circle cx="${100-ex+(r()*6-3)}" cy="${ey+(r()*4-2)}" r="${p1}" fill="#1a1a1a"/><circle cx="${100+ex+(r()*6-3)}" cy="${ey}" r="${p2}" fill="#1a1a1a"/>`;
-  s+=`<circle cx="${100-ex-p1*.3}" cy="${ey-p1*.4}" r="${p1*.3}" fill="#fff"/>`;
-  if(lid) s+=`<path d="M${100-ex-e1-1} ${ey-2} A ${e1+1} ${e1+1} 0 0 1 ${100-ex+e1+1} ${ey-2}Z" fill="${body}" stroke="#222" stroke-width="2"/>`;
-  if(card.name.includes("Buttons")) s+=`<circle cx="${100+ex}" cy="${ey}" r="${e2}" fill="#d24a4a" stroke="#222" stroke-width="2"/><circle cx="${100+ex-3}" cy="${ey-3}" r="2" fill="#222"/><circle cx="${100+ex+3}" cy="${ey+3}" r="2" fill="#222"/>`;
-  // mouth with human teeth
-  const mw=34+r()*22, my=130+r()*8, mh=14+r()*10;
-  s+=`<path d="M${100-mw} ${my} Q100 ${my+mh*2.2} ${100+mw} ${my} Q100 ${my+mh*.6} ${100-mw} ${my}Z" fill="#5a1520" stroke="#222" stroke-width="2"/>`;
-  const teeth=5+Math.floor(r()*4); const tw=(mw*1.7)/teeth; const gap=card.name.includes("Gaptooth")?Math.floor(teeth/2):-1;
-  for(let i=0;i<teeth;i++){ if(i===gap) continue;
-    const tx=100-mw*.85+i*tw; const crooked=(r()*4-2);
-    s+=`<rect x="${tx+1}" y="${my+mh*.18}" width="${tw-2}" height="${9+r()*4}" rx="3" fill="${gold?'#ffe680':'#fffdf2'}" stroke="#777" stroke-width="1" transform="rotate(${crooked} ${tx+tw/2} ${my+5})"/>`;}
-  // stitching
-  s+=`<path d="M${100-bw*.5} ${68} l6 4 m-3 -6 l0 10" stroke="#0005" stroke-width="2" fill="none"/>`;
-  if(card.food) s+=`<text x="168" y="186" font-size="34" text-anchor="middle">${card.food}</text>`;
-  if(glow) s+=`<rect width="200" height="200" fill="#b8ff6a" opacity=".12"/>`;
-  return s+`</svg>`;
+function parseCollectionPage(htmlText){
+  const doc=new DOMParser().parseFromString(htmlText,"text/html");
+  const series=[],chars=[],sSeen=new Set(),cSeen=new Set();
+  doc.querySelectorAll("section[data-series-group]").forEach(sec=>{
+    const sid=sec.getAttribute("data-series-id"); const h=sec.querySelector("h2"); if(!sid||!h)return;
+    if(!sSeen.has(sid)){sSeen.add(sid);
+      const p=sec.querySelector(".fuggler-collection__series-header p"); const im=sec.querySelector(".fuggler-collection__series-preview img");
+      series.push({id:sid,name:h.textContent.trim(),desc:p?p.textContent.trim():"",img:im?im.getAttribute("src"):""});}
+    sec.querySelectorAll("[data-character-card]").forEach(a=>{
+      const id=a.getAttribute("data-character-id"); if(!id||cSeen.has(id))return; cSeen.add(id);
+      chars.push({id,name:(a.getAttribute("data-character-name")||"").trim(),seriesId:sid,img:a.getAttribute("data-character-image-url")||"",sort:+(a.getAttribute("data-character-sort-order")||0)});
+    });
+  });
+  return {source:COLLECTION_URL,fetchedAt:Date.now(),fetched:new Date().toISOString().slice(0,10),series,chars};
+}
+function seriesMeta(name){
+  const k=name.toUpperCase(); const m=SERIES_META[k];
+  if(m){const live=m.store&&PRICES[m.store]; return {...m,price:live||m.price,listed:!!(m.listed||live)}}
+  // a series released after this app was written: price it by format until it is added to SERIES_META
+  const r= /NUGGET|PINKLE/.test(k)?[8.99,"Mini plush keyring","Mini"]: /KEYRING/.test(k)?[12.49,"Plush keyring",'5"']:
+           /BIGG CHUNKY/.test(k)?[44.99,"Bigg Chunky plush","Bigg"]: /BIGG/.test(k)?[39.49,'Bigg Fugg 18" plush','18"']:
+           /BABY/.test(k)?[12.49,"Baby Fugg plush",'5"']: [17.49,'9" plush','9"'];
+  return {store:null,price:r[0],listed:false,fmt:r[1],size:r[2]};
 }
 
-function cardHTML(c){
-  const R=RARITIES[c.r];
-  const pips="◆".repeat(c.r)+"◇".repeat(8-c.r);
-  const title=c.name;
-  const tip=c.retired?"Retired: no longer in the official store. Priced at the store's current price for the same format.":"Official store price";
-  return `<div class="card r${c.r}" style="--rc:${R.c};--rt:${R.t}"><div class="in">
-    <div class="top"><div class="nm" style="${title.length>22?"font-size:12px":""}">${title}</div><div class="pw">⚡${c.power}</div></div>
-    <div class="art">${monsterSVG(c)}</div>
-    <div class="line"><span>${c.series}</span><span title="${tip}">$${c.price.toFixed(2)}${c.retired?"*":""}</span></div>
-    <div class="line" style="padding-top:1px;font-weight:600;color:#777"><span>${c.fmt}</span><span>${c.retired?"retired":""}</span></div>
-    <div class="rar"><span>${R.n.toUpperCase()}</span><span style="letter-spacing:-1px">${pips}</span></div>
-    <div class="flav">${c.flav} <span style="float:right;font-style:normal;color:#999">#${String(c.no).padStart(3,"0")}/${CARDS.length}</span></div>
-  </div></div>`;
+let CARDS=[],BY_ID={},SERIES=[];
+function buildCards(){
+  const sById={}; SERIES=CATALOG.series.map((s,i)=>{const o={...s,display:seriesName(s.name),order:i,meta:seriesMeta(s.name)};sById[s.id]=o;return o});
+  const list=CATALOG.chars.filter(c=>sById[c.seriesId]&&c.img&&c.name)
+    .sort((a,b)=>sById[a.seriesId].order-sById[b.seriesId].order||a.sort-b.sort);
+  CARDS=list.map((c,i)=>{const s=sById[c.seriesId]; const m=s.meta; const r=tierFor(m.price); const R=RARITIES[r];
+    const name=niceCase(c.name); const lname=name.toLowerCase();
+    const colors=COLORS.filter(k=>new RegExp("\\b"+k+"\\b").test(lname));
+    const pw=Math.round(R.pw[0]+(hash(c.id)%1000)/1000*(R.pw[1]-R.pw[0]));
+    return {id:c.id,no:i+1,name,rawName:c.name,series:s.display,seriesId:s.id,seriesDesc:s.desc,img:c.img,price:m.price,listed:m.listed,fmt:m.fmt,size:m.size,r,power:pw,colors};
+  });
+  BY_ID=Object.fromEntries(CARDS.map(c=>[c.id,c]));
 }
 
-// ---------- State ----------
-const KEY="fuggPulls.v2";
-let S=JSON.parse(localStorage.getItem(KEY)||"null")||{day:"",free:3,bonus:0,coins:50,owned:{},total:0};
-function today(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
+// ---------- Image verification: only cards whose photo has loaded go into the pull pool ----------
+const IMG_KEY="fuggPulls.imgok.v1";
+let IMG_OK=JSON.parse(localStorage.getItem(IMG_KEY)||"{}"); // id -> verified url
+const IMG_BAD={};
+function loadImage(url,timeout=20000){return new Promise((res,rej)=>{const im=new Image();let done=false;
+  const t=setTimeout(()=>{if(!done){done=true;rej(new Error("timeout"))}},timeout);
+  im.onload=()=>{if(done)return;done=true;clearTimeout(t);(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>im.naturalWidth>0?res(im):rej(new Error("empty")))};
+  im.onerror=()=>{if(done)return;done=true;clearTimeout(t);rej(new Error("error"))};
+  im.src=url;})}
+function isVerified(c){return IMG_OK[c.id]===img(c.img,CARD_W)}
+async function verifyCard(c){
+  try{await loadImage(img(c.img,CARD_W));IMG_OK[c.id]=img(c.img,CARD_W);delete IMG_BAD[c.id];saveImgOk();return true}
+  catch(e){IMG_BAD[c.id]=true;delete IMG_OK[c.id];saveImgOk();return false}
+}
+let imgSaveT=0;function saveImgOk(){clearTimeout(imgSaveT);imgSaveT=setTimeout(()=>localStorage.setItem(IMG_KEY,JSON.stringify(IMG_OK)),300);updateImgStatus()}
+let verifying=false;
+async function verifyAll(){
+  if(verifying)return; verifying=true;
+  const todo=CARDS.filter(c=>!isVerified(c)); let i=0;
+  async function worker(){while(i<todo.length){const c=todo[i++];await verifyCard(c)}}
+  await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
+  verifying=false; updateImgStatus();
+}
+function poolCount(){return CARDS.filter(c=>isVerified(c)&&!IMG_BAD[c.id]).length}
+function updateImgStatus(){
+  const ok=poolCount(), bad=Object.keys(IMG_BAD).filter(id=>BY_ID[id]).length;
+  $("#imgStatus").textContent=`· Photos verified: ${ok}/${CARDS.length}${bad?` · ${bad} unavailable (kept out of pulls)`:""}`;
+}
+
+// ---------- Game state ----------
+const KEY="fuggPulls.v3", MINE_KEY="fuggPulls.mine.v1", FAV_KEY="fuggPulls.fav.v1";
+let S=JSON.parse(localStorage.getItem(KEY)||"null");
+let MIGRATION_NOTE="";
+if(!S){
+  S={day:"",free:3,bonus:0,coins:50,owned:{},total:0};
+  const old=JSON.parse(localStorage.getItem("fuggPulls.v2")||localStorage.getItem("fuggPulls.v1")||"null");
+  if(old){
+    S.day=old.day||"";S.free=old.free??3;S.bonus=old.bonus||0;S.coins=old.coins||0;S.total=old.total||0;
+    let moved=0,refund=0,gone=0;
+    for(const [oid,n] of Object.entries(old.owned||{})){const nid=LEGACY_IDS[oid];
+      if(nid){S.owned[nid]=(S.owned[nid]||0)+n;moved+=n} else {gone+=n;refund+=10*n}}
+    S.coins+=refund;
+    if(moved||gone)MIGRATION_NOTE=`Collection moved to the official catalogue: ${moved} cards kept`+(gone?`, ${gone} that aren't on the official page refunded for ${refund} coins.`:".");
+  }
+  localStorage.setItem(KEY,JSON.stringify(S));
+}
+let MINE=JSON.parse(localStorage.getItem(MINE_KEY)||"{}");
+let FAV=JSON.parse(localStorage.getItem(FAV_KEY)||"{}");
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
-function checkDay(){ if(S.day!==today()){S.day=today();S.free=3;save()} }
+function saveMine(){localStorage.setItem(MINE_KEY,JSON.stringify(MINE))}
+function saveFav(){localStorage.setItem(FAV_KEY,JSON.stringify(FAV))}
+function today(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
+function checkDay(){if(S.day!==today()){S.day=today();S.free=3;save()}}
 checkDay();
+
+// ---------- Card rendering ----------
+function cardHTML(c,opts={}){
+  const R=RARITIES[c.r]; const pips="◆".repeat(c.r)+"◇".repeat(8-c.r);
+  const w=opts.big?BIG_W:CARD_W; const disc=!!S.owned[c.id];
+  const art=IMG_BAD[c.id]?`<div class="noimg">Photo unavailable right now<br>(not in the pull pool)</div>`
+    :`<img src="${esc(img(c.img,w))}" alt="${esc(c.name)}" ${opts.lazy?'loading="lazy"':""} decoding="async" onerror="imgFailed('${c.id}',this)">`;
+  return `<div class="card r${c.r}${opts.dim&&!disc?" undisc":""}" style="--rc:${R.c};--rt:${R.t}"><div class="in">
+    <div class="top"><div class="nm" style="${c.name.length>22?"font-size:12px":""}">${esc(c.name)}</div><div class="pw">⚡${c.power}</div></div>
+    <div class="art">${art}</div>
+    <div class="line"><span>${esc(c.series)}</span><span>$${c.price.toFixed(2)}${c.listed?"":" est."}</span></div>
+    <div class="line" style="padding-top:1px;font-weight:600;color:#777"><span>${esc(c.fmt)}</span><span>${esc(c.size)}</span></div>
+    <div class="rar"><span>${R.n.toUpperCase()}</span><span style="letter-spacing:-1px">${pips}</span></div>
+    <div class="foot"><span>Official Fuggler</span><span>#${String(c.no).padStart(3,"0")}/${CARDS.length}</span></div>
+  </div>${opts.dim&&!disc?'<div class="ribbon">Not discovered in game yet</div>':""}</div>`;
+}
+window.imgFailed=(id,el)=>{if(el.src.includes("width="+BIG_W))return;IMG_BAD[id]=true;delete IMG_OK[id];saveImgOk();const a=el.parentElement;if(a)a.innerHTML=`<div class="noimg">Photo unavailable right now<br>(not in the pull pool)</div>`};
 
 // ---------- Pulling ----------
 function rollRarity(min=1){
   const pool=RARITIES.map((R,i)=>i>=min&&R?{i,w:R.w}:null).filter(Boolean);
-  const tot=pool.reduce((a,b)=>a+b.w,0); let x=Math.random()*tot;
-  for(const p of pool){if((x-=p.w)<0)return p.i} return pool[pool.length-1].i;
+  const tot=pool.reduce((a,b)=>a+b.w,0);let x=Math.random()*tot;
+  for(const p of pool){if((x-=p.w)<0)return p.i}return pool[pool.length-1].i;
 }
-function rollCard(min=1){const r=rollRarity(min);const opts=CARDS.filter(c=>c.r===r);return opts[Math.floor(Math.random()*opts.length)]}
-function grant(c){S.owned[c.id]=(S.owned[c.id]||0)+1;S.total++}
-
+// Picks a card and only returns it once its official photo has loaded, so a pull is never blank.
+async function rollCard(min=1){
+  for(let tries=0;tries<60;tries++){
+    const r=rollRarity(min);
+    const opts=CARDS.filter(c=>c.r===r&&!IMG_BAD[c.id]); if(!opts.length)continue;
+    const c=opts[Math.floor(Math.random()*opts.length)];
+    if(await verifyCard(c))return c;
+  }
+  throw new Error("Couldn't load the Fuggler photos. Check your internet connection and try again.");
+}
 let busy=false;
-function doPulls(cards){
-  busy=true; const stage=$("#stage"); stage.innerHTML=""; $("#revealMsg").textContent="";
-  cards.forEach(grant); save(); refresh();
+async function startPulls(n,min=1){
+  busy=true;refresh();$("#revealMsg").textContent="";$("#tapNote").textContent="Opening…";
+  $("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>opening…</small></div></div></div>`;
+  try{const cards=[];for(let i=0;i<n;i++)cards.push(await rollCard(min));showPulls(cards)}
+  catch(e){busy=false;$("#tapNote").textContent="";refresh();toast(e.message);return false}
+  return true;
+}
+function showPulls(cards){
+  const stage=$("#stage");stage.innerHTML="";
+  const isNew=[];cards.forEach(c=>{isNew.push(!S.owned[c.id]);S.owned[c.id]=(S.owned[c.id]||0)+1;S.total++});save();refresh();
   let opened=0;
   cards.forEach((c,i)=>{
-    const f=document.createElement("div"); f.className="flip shake";
+    const f=document.createElement("div");f.className="flip shake";f.dataset.card=c.id;
     if(cards.length>1){f.style.width="160px";f.style.height="233px"}
-    f.innerHTML=`<div class="inner"><div class="face back">FUGG<br>PULLS<small>tap to open</small></div><div class="face front">${cardHTML(c)}</div></div>`;
-    f.onclick=()=>{ if(f.classList.contains("open"))return; f.classList.remove("shake"); f.classList.add("open"); opened++;
-      const R=RARITIES[c.r]; const fl=$("#flash"); fl.style.background=R.c; fl.classList.remove("go"); void fl.offsetWidth; if(c.r>=4)fl.classList.add("go");
-      const dupe=S.owned[c.id]>1;
-      $("#revealMsg").innerHTML=`<span style="color:${R.c==="#f2f2f2"?"#fff":R.c}">${R.n}!</span> ${c.name}${dupe?' <span class="muted" style="font-size:14px">(duplicate)</span>':' <span style="color:#ffd23f;font-size:14px">NEW!</span>'}`;
-      if(opened===cards.length){busy=false;$("#tapNote").textContent="";refresh()}
+    f.innerHTML=`${isNew[i]?'<div class="newtag">NEW DISCOVERY!</div>':""}<div class="inner"><div class="face back">FUGG<br>PULLS<small>tap to open</small></div><div class="face front">${cardHTML(c)}</div></div>`;
+    f.onclick=()=>{
+      if(f.classList.contains("open")){openModal(c.id);return}
+      f.classList.remove("shake");f.classList.add("open");opened++;
+      const R=RARITIES[c.r];const fl=$("#flash");fl.style.background=R.c;fl.classList.remove("go");void fl.offsetWidth;if(c.r>=4)fl.classList.add("go");
+      $("#revealMsg").innerHTML=`<span style="color:${R.c==="#f2f2f2"?"#fff":R.c}">${R.n}!</span> ${esc(c.name)} <span class="muted" style="font-size:14px">(${esc(c.series)})</span>${isNew[i]?' <span style="color:#ffd23f;font-size:14px">NEW DISCOVERY!</span>':' <span class="muted" style="font-size:14px">duplicate</span>'}`;
+      if(opened===cards.length){busy=false;$("#tapNote").textContent="Tap a card to see its details";refresh()}
     };
     stage.appendChild(f);
   });
   $("#tapNote").textContent=cards.length>1?"Tap each card to open it":"Tap the card to open it";
 }
-function usePull(){
-  checkDay(); if(busy)return;
-  if(S.free>0)S.free--; else if(S.bonus>0)S.bonus--; else {toast("Out of pulls! Come back tomorrow or grab a crate.");return}
-  doPulls([rollCard()]);
+async function usePull(){
+  checkDay();if(busy)return;
+  if(S.free+S.bonus<=0){toast("Out of pulls! Come back tomorrow or grab a crate.");return}
+  const usedFree=S.free>0; if(usedFree)S.free--;else S.bonus--;save();
+  const ok=await startPulls(1);
+  if(!ok){if(usedFree)S.free++;else S.bonus++;save()} // a pull that couldn't load is given back
+  refresh();
 }
 
 // ---------- Shop ----------
 const CRATES=[
-  {ic:"📦",n:"Single Pull",d:"One extra pull, normal odds.",cost:20,go:()=>{S.bonus+=1;save();refresh();toast("+1 bonus pull")}},
-  {ic:"🎁",n:"Pull Bundle",d:"Five extra pulls to use any time.",cost:90,go:()=>{S.bonus+=5;save();refresh();toast("+5 bonus pulls")}},
-  {ic:"💎",n:"Premium Crate",d:"Opens 3 cards right now. Every card is Rare or better.",cost:150,go:()=>{show("pull");doPulls([rollCard(4),rollCard(4),rollCard(4)])}},
-  {ic:"🔥",n:"Fugg Vault Crate",d:"Opens 1 card right now. Epic, Legendary or Mythic guaranteed.",cost:400,go:()=>{show("pull");doPulls([rollCard(6)])}},
+  {ic:"📦",n:"Single Pull",d:"One extra pull, normal odds.",cost:20,go:async()=>{S.bonus+=1;save();toast("+1 bonus pull");return true}},
+  {ic:"🎁",n:"Pull Bundle",d:"Five extra pulls to use any time.",cost:90,go:async()=>{S.bonus+=5;save();toast("+5 bonus pulls");return true}},
+  {ic:"💎",n:"Premium Crate",d:"Opens 3 cards right now. Every card is Rare or better.",cost:150,go:()=>{show("pull");return startPulls(3,4)}},
+  {ic:"🔥",n:"Fugg Vault Crate",d:"Opens 1 card right now. Epic, Legendary or Mythic guaranteed.",cost:400,go:()=>{show("pull");return startPulls(1,6)}},
 ];
 const COINS=[{ic:"🪙",n:"Pouch of Coins",amt:100,p:"$0.99"},{ic:"💰",n:"Sack of Coins",amt:550,p:"$4.99"},{ic:"🏦",n:"Vault of Coins",amt:1200,p:"$9.99"}];
-
 function buildShop(){
-  $("#crateShop").innerHTML=CRATES.map((c,i)=>`<div class="item"><div class="ic">${c.ic}</div><h3>${c.n}</h3><p>${c.d}</p>
-    <button class="btn" data-crate="${i}">🪙 ${c.cost}</button></div>`).join("");
-  $("#coinShop").innerHTML=COINS.map((c,i)=>`<div class="item"><div class="ic">${c.ic}</div><h3>${c.n}</h3><p>${c.amt} Fugg Coins <span class="muted">(${c.p} in a real store)</span></p>
-    <button class="btn alt" data-coin="${i}">Add ${c.amt} coins (demo)</button></div>`).join("");
-  $$("[data-crate]").forEach(b=>b.onclick=()=>{const c=CRATES[b.dataset.crate]; if(busy)return toast("Open your cards first");
-    if(S.coins<c.cost)return toast(`Need ${c.cost-S.coins} more coins`); S.coins-=c.cost; save(); c.go(); refresh()});
+  $("#crateShop").innerHTML=CRATES.map((c,i)=>`<div class="item"><div class="ic">${c.ic}</div><h3>${c.n}</h3><p>${c.d}</p><button class="btn" data-crate="${i}">🪙 ${c.cost}</button></div>`).join("");
+  $("#coinShop").innerHTML=COINS.map((c,i)=>`<div class="item"><div class="ic">${c.ic}</div><h3>${c.n}</h3><p>${c.amt} Fugg Coins <span class="muted">(${c.p} in a real store)</span></p><button class="btn alt" data-coin="${i}">Add ${c.amt} coins (demo)</button></div>`).join("");
+  $$("[data-crate]").forEach(b=>b.onclick=async()=>{const c=CRATES[b.dataset.crate];if(busy)return toast("Open your cards first");
+    if(S.coins<c.cost)return toast(`Need ${c.cost-S.coins} more coins`);
+    S.coins-=c.cost;save();refresh();const ok=await c.go();if(!ok){S.coins+=c.cost;save()}refresh()});
   $$("[data-coin]").forEach(b=>b.onclick=()=>{const c=COINS[b.dataset.coin];S.coins+=c.amt;save();refresh();toast(`+${c.amt} Fugg Coins`)});
 }
 
 // ---------- Collection ----------
-let filter=0;
+const TABS=[["all","All Fugglers"],["mine","Mine"],["notowned","Not Owned"],["disc","Discovered"],["undisc","Undiscovered"],["fav","Favorites"],["series","Series"],["check","Checklists"]];
+let tab="all";
+function tabFilter(c){return tab==="mine"?!!MINE[c.id]:tab==="notowned"?!MINE[c.id]:tab==="disc"?!!S.owned[c.id]:tab==="undisc"?!S.owned[c.id]:tab==="fav"?!!FAV[c.id]:true}
 function buildFilters(){
-  const chips=[`<button class="chip on" style="--c:#ffd23f;--ct:#111" data-f="0">All</button>`]
-    .concat(RARITIES.slice(1).map((R,i)=>`<button class="chip" style="--c:${R.c};--ct:${R.t}" data-f="${i+1}">${R.n}</button>`));
-  $("#filters").innerHTML=chips.join("");
-  $$("[data-f]").forEach(b=>b.onclick=()=>{filter=+b.dataset.f;$$("[data-f]").forEach(x=>x.classList.toggle("on",x===b));renderGrid()});
+  const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
+  const s=$("#fSeries").value,r=$("#fRarity").value,z=$("#fSize").value,k=$("#fColor").value;
+  $("#fSeries").innerHTML=opt("","All series ("+SERIES.length+")")+SERIES.map(x=>opt(x.id,x.display)).join("");
+  $("#fRarity").innerHTML=opt("","All rarities")+RARITIES.slice(1).map((R,i)=>opt(i+1,R.n)).join("");
+  $("#fSize").innerHTML=opt("","All sizes")+[...new Set(CARDS.map(c=>c.size))].map(x=>opt(x,x)).join("");
+  $("#fColor").innerHTML=opt("","All colours")+[...new Set(CARDS.flatMap(c=>c.colors))].sort().map(x=>opt(x,x[0].toUpperCase()+x.slice(1))).join("");
+  $("#fSeries").value=s;$("#fRarity").value=r;$("#fSize").value=z;$("#fColor").value=k;
 }
-function renderGrid(){
-  const only=$("#ownedOnly").checked;
-  const ser=$("#seriesSel").value; const list=CARDS.filter(c=>(!filter||c.r===filter)&&(!only||S.owned[c.id])&&(!ser||c.series===ser));
-  $("#grid").innerHTML=list.map(c=>{const n=S.owned[c.id]||0;
-    return `<div class="slot ${n?"":"locked"}" data-id="${c.id}">${n>1?`<div class="cnt">×${n}</div>`:""}${n?"":'<div class="q">?</div>'}${cardHTML(c)}</div>`}).join("")
-    || `<div class="muted">No cards here yet. Go pull some!</div>`;
-  $$(".slot").forEach(el=>el.onclick=()=>openModal(el.dataset.id));
+function searchFilter(c){
+  const q=$("#q").value.trim().toLowerCase(), fs=$("#fSeries").value, fr=$("#fRarity").value, fz=$("#fSize").value, fc=$("#fColor").value;
+  if(fs&&c.seriesId!==fs)return false; if(fr&&c.r!=fr)return false; if(fz&&c.size!==fz)return false; if(fc&&!c.colors.includes(fc))return false;
+  if(q){const hay=[c.name,c.rawName,c.series,c.colors.join(" "),RARITIES[c.r].n,c.size,c.fmt].join(" ").toLowerCase();
+    if(!q.split(/\s+/).every(w=>hay.includes(w)))return false}
+  return true;
 }
+function ownCtrl(c){const on=!!MINE[c.id];
+  return `<label class="own${on?" on":""}" data-own="${c.id}"><input type="checkbox" ${on?"checked":""} aria-label="I Own This Fuggler: ${esc(c.name)}"><span class="box">✓</span><span>I Own This Fuggler</span></label>`}
+function favCtrl(c){const on=!!FAV[c.id];return `<button class="fav${on?" on":""}" data-fav="${c.id}" aria-label="Favourite ${esc(c.name)}" title="Favourite">${on?"♥":"♡"}</button>`}
+function renderTabs(){
+  const cnt={all:CARDS.length,mine:CARDS.filter(c=>MINE[c.id]).length,disc:CARDS.filter(c=>S.owned[c.id]).length,fav:CARDS.filter(c=>FAV[c.id]).length,series:SERIES.length};
+  cnt.notowned=CARDS.length-cnt.mine;cnt.undisc=CARDS.length-cnt.disc;cnt.check=SERIES.filter(s=>CARDS.some(c=>c.seriesId===s.id)).length;
+  $("#tabs").innerHTML=TABS.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?"on":""}">${t}<span class="n">${cnt[k]}</span></button>`).join("");
+  $$("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderCollection()});
+}
+function renderStats(){
+  const own=CARDS.filter(c=>MINE[c.id]).length, disc=CARDS.filter(c=>S.owned[c.id]).length, n=CARDS.length||1;
+  $("#ownStat").textContent=`${own} / ${CARDS.length} (${(own/n*100).toFixed(1)}%)`;$("#ownBar").style.width=(own/n*100)+"%";
+  $("#discStat").textContent=`${disc} / ${CARDS.length} (${(disc/n*100).toFixed(1)}%)`;$("#discBar").style.width=(disc/n*100)+"%";
+}
+function renderCollection(){
+  renderTabs();renderStats();
+  const body=$("#colBody");
+  if(tab==="series"){
+    $("#searchBar").style.display="none";$("#extraBar").style.display="none";
+    body.innerHTML=`<div class="serieslist">`+SERIES.map(s=>{const cs=CARDS.filter(c=>c.seriesId===s.id);
+      const own=cs.filter(c=>MINE[c.id]).length,disc=cs.filter(c=>S.owned[c.id]).length;
+      return `<div class="stile" data-series="${s.id}">${s.img?`<img src="${esc(img(s.img,200))}" alt="" loading="lazy">`:`<div style="width:64px;height:64px"></div>`}
+        <div><div class="t">${esc(s.display)}</div><div class="s">${cs.length?`${cs.length} Fuggler${cs.length>1?"s":""} · Own ${own} · Discovered ${disc}`:"No characters published on the official page yet"}</div>
+        <div class="s">${esc(s.meta.fmt)} · $${s.meta.price.toFixed(2)}${s.meta.listed?"":" est."} · ${RARITIES[tierFor(s.meta.price)].n}</div></div></div>`}).join("")+`</div>`;
+    $$("[data-series]").forEach(el=>el.onclick=()=>{tab="all";$("#q").value="";$("#fRarity").value="";$("#fSize").value="";$("#fColor").value="";$("#fSeries").value=el.dataset.series;renderCollection();window.scrollTo(0,0)});
+    return;
+  }
+  $("#searchBar").style.display="flex";$("#extraBar").style.display="flex";
+  const list=CARDS.filter(c=>tabFilter(c)&&searchFilter(c));
+  $("#resultCount").textContent=`${list.length} Fuggler${list.length===1?"":"s"}`;
+  if(tab==="check"){
+    const groups=SERIES.map(s=>({s,cs:list.filter(c=>c.seriesId===s.id)})).filter(g=>g.cs.length);
+    body.innerHTML=groups.map(({s,cs})=>{const all=CARDS.filter(c=>c.seriesId===s.id);const own=all.filter(c=>MINE[c.id]).length;
+      return `<div class="check-series"><h3><span>${esc(s.display)}</span><span class="muted" style="font-size:13px">${own}/${all.length} owned</span></h3>
+        <div class="progress own" style="margin-bottom:6px"><i style="width:${own/all.length*100}%"></i></div>
+        ${cs.map(c=>`<div class="check-row"><img src="${esc(img(c.img,CARD_W))}" alt="${esc(c.name)}" loading="lazy" data-open="${c.id}">
+          <div class="nm">${esc(c.name)}<div class="disc">${RARITIES[c.r].n} · ${esc(c.size)} · ${S.owned[c.id]?"🎴 Discovered":"Undiscovered"}</div></div>
+          ${ownCtrl(c)}</div>`).join("")}</div>`}).join("")
+      ||`<div class="muted">No Fugglers match.</div>`;
+  } else {
+    body.innerHTML=list.length?`<div class="grid">`+list.map(c=>{const n=S.owned[c.id]||0;
+      return `<div class="cell"><div class="slot" data-open="${c.id}">${n>1?`<div class="cnt">×${n}</div>`:""}${MINE[c.id]?'<div class="ownmark" title="You own this Fuggler">✓</div>':""}${cardHTML(c,{lazy:true,dim:true})}</div>
+        <div class="ctrls">${ownCtrl(c)}${favCtrl(c)}</div></div>`}).join("")+`</div>`
+      :`<div class="muted">${tab==="mine"?"Tick “I Own This Fuggler” on any card to add it here.":tab==="fav"?"Tap ♡ on a card to add favourites.":"No Fugglers match."}</div>`;
+  }
+  bindCtrls(body);
+}
+function bindCtrls(root){
+  root.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>openModal(el.dataset.open));
+  root.querySelectorAll("[data-own]").forEach(el=>el.onclick=e=>{e.preventDefault();toggleOwn(el.dataset.own)});
+  root.querySelectorAll("[data-fav]").forEach(el=>el.onclick=e=>{e.preventDefault();const id=el.dataset.fav;if(FAV[id])delete FAV[id];else FAV[id]=1;saveFav();rerender()});
+}
+function toggleOwn(id){if(MINE[id])delete MINE[id];else MINE[id]=Date.now();saveMine();rerender();toast(MINE[id]?`✓ Added to Mine: ${BY_ID[id].name}`:`Removed from Mine: ${BY_ID[id].name}`)}
+function rerender(){const y=window.scrollY;if($("#v-col").classList.contains("on"))renderCollection();if($("#modal").classList.contains("on"))openModal(modalId);window.scrollTo(0,y)}
 let modalId=null;
 function openModal(id){
-  const c=BY_ID[id], n=S.owned[id]||0; modalId=id;
-  if(!n){toast(`Not found yet: ${c.name} (${RARITIES[c.r].n}, $${c.price.toFixed(2)})`);return}
-  $("#modalCard").innerHTML=cardHTML(c);
-  $("#modalInfo").innerHTML=`You own <b>${n}</b> · Scrap value <b>🪙 ${RARITIES[c.r].coin}</b>`;
-  $("#scrapOne").disabled=n<2; $("#scrapOne").textContent=n<2?"Need a duplicate to scrap":"Scrap 1 copy";
+  const c=BY_ID[id];if(!c)return;modalId=id;const n=S.owned[id]||0;const R=RARITIES[c.r];
+  $("#modalCard").innerHTML=cardHTML(c,{big:true,dim:true});
+  $("#modalInfo").innerHTML=`<h3>${esc(c.name)}</h3><div class="muted">${esc(c.series)}</div>
+    <div class="desc">${esc(c.seriesDesc||"")}</div>
+    <dl><dt>Format</dt><dd>${esc(c.fmt)}</dd><dt>Size</dt><dd>${esc(c.size)}</dd>
+    <dt>Price</dt><dd>$${c.price.toFixed(2)} ${c.listed?"(official store)":"(est. – not in the store today)"}</dd>
+    <dt>Rarity</dt><dd style="color:${R.c==="#f2f2f2"?"#fff":R.c}">${R.n}</dd>${c.colors.length?`<dt>Colour</dt><dd>${esc(c.colors.join(", "))}</dd>`:""}
+    <dt>In game</dt><dd>${n?`Discovered · ${n} cop${n===1?"y":"ies"}`:"Not discovered yet"}</dd><dt>Official ID</dt><dd>${esc(c.id)}</dd></dl>
+    <div class="ctrls" style="margin:10px 0">${ownCtrl(c)}${favCtrl(c)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt sm" id="scrapOne" ${n<2?"disabled":""}>${n<2?"Need a duplicate to scrap":`Scrap 1 copy (+${R.coin} 🪙)`}</button>
+    <a class="btn sm" style="text-decoration:none" href="${COLLECTION_URL}" target="_blank" rel="noopener">Official page ↗</a><button class="btn sm" id="closeModal">Close</button></div>`;
+  bindCtrls($("#modalInfo"));
+  $("#closeModal").onclick=()=>{$("#modal").classList.remove("on");};
+  $("#scrapOne").onclick=()=>{if((S.owned[id]||0)<2)return;S.owned[id]--;S.coins+=R.coin;save();refresh();openModal(id);toast(`+${R.coin} coins`)};
   $("#modal").classList.add("on");
 }
-$("#closeModal").onclick=()=>$("#modal").classList.remove("on");
-$("#modal").onclick=e=>{if(e.target.id==="modal")$("#modal").classList.remove("on")};
-$("#scrapOne").onclick=()=>{const c=BY_ID[modalId]; if((S.owned[modalId]||0)<2)return;
-  S.owned[modalId]--; S.coins+=RARITIES[c.r].coin; save(); refresh(); openModal(modalId); toast(`+${RARITIES[c.r].coin} coins`)};
-$("#scrapAllBtn").onclick=()=>{let got=0,n=0;for(const id in S.owned){const extra=S.owned[id]-1;if(extra>0){got+=extra*RARITIES[BY_ID[id].r].coin;n+=extra;S.owned[id]=1}}
-  if(!n)return toast("No duplicates to scrap"); S.coins+=got; save(); refresh(); toast(`Scrapped ${n} cards for ${got} coins`)};
-$("#ownedOnly").onchange=renderGrid;
-{const SER=[...new Set(CARDS.map(c=>c.series))].sort();$("#seriesSel").innerHTML=`<option value="">All series (${SER.length})</option>`+SER.map(x=>`<option>${x}</option>`).join("");}
-$("#seriesSel").onchange=renderGrid;
+$("#modal").onclick=e=>{if(e.target.id==="modal"||e.target.classList.contains("wrap")){$("#modal").classList.remove("on");}};
+$("#scrapAllBtn").onclick=()=>{let got=0,n=0;for(const id in S.owned){const c=BY_ID[id];if(!c)continue;const extra=S.owned[id]-1;if(extra>0){got+=extra*RARITIES[c.r].coin;n+=extra;S.owned[id]=1}}
+  if(!n)return toast("No duplicates to scrap");S.coins+=got;save();refresh();rerender();toast(`Scrapped ${n} cards for ${got} coins`)};
+["#q","#fSeries","#fRarity","#fSize","#fColor"].forEach(id=>$(id).addEventListener(id==="#q"?"input":"change",()=>renderCollection()));
+
+// ---------- Live import from the official site (no rebuild needed for new Fugglers) ----------
+async function syncCatalog(manual){
+  $("#syncStatus").textContent="Checking fuggler.com for new Fugglers…";
+  try{
+    const res=await fetch(COLLECTION_URL,{cache:"no-store"}); if(!res.ok)throw new Error("HTTP "+res.status);
+    const cat=parseCollectionPage(await res.text());
+    if(cat.chars.length<50||cat.series.length<5)throw new Error("official page layout changed");
+    const before=new Set(CATALOG.chars.map(c=>c.id)); const added=cat.chars.filter(c=>!before.has(c.id));
+    CATALOG=cat;CATALOG_SRC="official page, imported "+new Date(cat.fetchedAt).toLocaleString();
+    localStorage.setItem(CAT_KEY,JSON.stringify(cat));
+    try{const pr=await fetch(STORE_URL,{cache:"no-store"});if(pr.ok){const j=await pr.json();const P={};for(const p of j.products||[])if(p.variants&&p.variants[0])P[p.title]=parseFloat(p.variants[0].price);PRICES=P;localStorage.setItem("fuggPulls.prices.v1",JSON.stringify(P))}}catch(e){}
+    buildCards();buildFilters();buildOdds();
+    if(added.length)toast(`${added.length} new Fuggler${added.length>1?"s":""} imported from fuggler.com!`);
+    else if(manual)toast("You're up to date with fuggler.com");
+    verifyAll();
+    if($("#v-col").classList.contains("on"))renderCollection();
+  }catch(e){
+    if(manual)toast("Couldn't reach fuggler.com. Using the saved catalogue.");
+    console.warn("Catalogue sync failed:",e);
+  }
+  $("#syncStatus").textContent=`${CARDS.length} Fugglers in ${SERIES.length} series · ${CATALOG_SRC}`;
+  refresh();
+}
 
 // ---------- UI ----------
-function $(q){return document.querySelector(q)} function $$(q){return [...document.querySelectorAll(q)]}
-function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2200)}
-function show(v){$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v==="col")renderGrid();window.scrollTo(0,0)}
-$$("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
-$("#pullBtn").onclick=usePull; $("#toShopBtn").onclick=()=>show("shop");
-
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2600)}
+function show(v){$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("nav.bottom button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v==="col")renderCollection();window.scrollTo(0,0)}
+$$("nav.bottom button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+$("#pullBtn").onclick=usePull;$("#toShopBtn").onclick=()=>show("shop");$("#syncBtn").onclick=()=>syncCatalog(true);
 function refresh(){
   checkDay();
-  $("#freeLeft").textContent=S.free; $("#bonusLeft").textContent=S.bonus;
-  $("#hdrPulls").textContent=`🎴 ${S.free+S.bonus}`; $("#hdrCoins").textContent=`🪙 ${S.coins}`;
+  $("#freeLeft").textContent=S.free;$("#bonusLeft").textContent=S.bonus;
+  $("#hdrPulls").textContent=`🎴 ${S.free+S.bonus}`;$("#hdrCoins").textContent=`🪙 ${S.coins}`;
   $("#pullBtn").disabled=busy||(S.free+S.bonus===0);
-  $("#pullBtn").textContent=S.free>0?"PULL A CARD (FREE)":S.bonus>0?"PULL A CARD (BONUS)":"NO PULLS LEFT";
-  const own=CARDS.filter(c=>S.owned[c.id]).length;
-  $("#colStats").textContent=`${own} / ${CARDS.length} different cards found · ${S.total} cards pulled in total`;
-  $("#colBar").style.width=(own/CARDS.length*100)+"%";
-  if($("#v-col").classList.contains("on"))renderGrid();
+  $("#pullBtn").textContent=busy?"OPENING…":S.free>0?"PULL A CARD (FREE)":S.bonus>0?"PULL A CARD (BONUS)":"NO PULLS LEFT";
+  updateImgStatus();
 }
 function tick(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);const s=Math.floor((m-n)/1000);
-  $("#resetIn").textContent=`Free pulls reset in ${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${s%60}s`;
-  if(S.day!==today())refresh()}
+  $("#resetIn").textContent=`Free pulls reset in ${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${s%60}s`;if(S.day!==today())refresh()}
 function buildOdds(){
   const tot=RARITIES.slice(1).reduce((a,R)=>a+R.w,0);
-  const RANGE=["","under $10","$10 – $12.99","$13 – $15.99","$16 – $17.99","$18 – $29.99","$30 – $39.99","$40 – $47.99","$48 and up"];
-  $("#oddsTable").innerHTML=`<tr><th>#</th><th>Rarity</th><th>Chance</th><th>Price</th><th>Cards</th></tr>`+
-    RARITIES.slice(1).map((R,i)=>{const r=i+1;
-    return `<tr><td>${r}</td><td><span class="sw" style="background:${R.c}"></span>${R.n}</td><td>${(R.w/tot*100).toFixed(1)}%</td><td class="muted">${RANGE[r]}</td><td>${CARDS.filter(c=>c.r===r).length}</td></tr>`}).join("");
+  $("#oddsTable").innerHTML=`<tr><th>#</th><th>Rarity</th><th>Chance</th><th>Price</th><th>Fugglers</th></tr>`+
+    RARITIES.slice(1).map((R,i)=>{const r=i+1;return `<tr><td>${r}</td><td><span class="sw" style="background:${R.c}"></span>${R.n}</td><td>${(R.w/tot*100).toFixed(1)}%</td><td class="muted">${R.range}</td><td>${CARDS.filter(c=>c.r===r).length}</td></tr>`}).join("");
 }
-// initial stage
+buildCards();buildShop();buildFilters();buildOdds();
 $("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>3 free pulls every day</small></div></div></div>`;
 $("#stage .flip").onclick=usePull;
-buildShop(); buildFilters(); buildOdds(); refresh(); tick(); setInterval(tick,1000);
+$("#syncStatus").textContent=`${CARDS.length} Fugglers in ${SERIES.length} series · ${CATALOG_SRC}`;
+refresh();tick();setInterval(tick,1000);
+if(MIGRATION_NOTE)setTimeout(()=>toast(MIGRATION_NOTE),600);
+verifyAll();syncCatalog(false);
 </script>
 </body>
 </html>
