@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fugg Pulls – Fuggler Trading Cards</title>
+<style>
+:root{
+  --bg:#17131f; --panel:#221c2e; --panel2:#2c2440; --text:#f3eefc; --muted:#a89cc0;
+  --r1:#5b5b5b; --r2:#f2f2f2; --r3:#3ccf4e; --r4:#3b82f6; --r5:#4f46e5; --r6:#a347e8; --r7:#ff8a1f; --r8:#ff2d3d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(#1d1728,#1d1728ee);backdrop-filter:blur(6px);
+  display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2f2742}
+header h1{font-size:20px;margin:0;letter-spacing:.5px;flex:1}
+header h1 span{color:#ffd23f}
+.pill{background:var(--panel2);border-radius:999px;padding:6px 11px;font-size:14px;font-weight:700;white-space:nowrap}
+main{max-width:980px;margin:0 auto;padding:14px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:#1d1728;border-top:1px solid #2f2742;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;padding:10px 0 12px;cursor:pointer}
+nav button b{display:block;font-size:22px;line-height:1.2}
+nav button.on{color:#ffd23f}
+.view{display:none}.view.on{display:block}
+.btn{border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:800;cursor:pointer;color:#1b1422;background:#ffd23f;box-shadow:0 4px 0 #b8901a}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b8901a}
+.btn:disabled{background:#5a5068;color:#9c92ad;box-shadow:0 4px 0 #3c3449;cursor:not-allowed}
+.btn.alt{background:#7c5cff;color:#fff;box-shadow:0 4px 0 #4d36b3}
+.muted{color:var(--muted)}
+.center{text-align:center}
+/* pull area */
+.pull-hero{background:radial-gradient(circle at 50% 30%,#3a2d55,#221c2e 70%);border-radius:20px;padding:18px 14px 22px;text-align:center}
+.pull-count{font-size:15px;margin:4px 0 14px}
+.pull-count b{font-size:22px;color:#ffd23f}
+.stage{min-height:380px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center;margin:10px 0 18px}
+.flip{width:220px;height:320px;perspective:900px;cursor:pointer}
+.flip .inner{position:relative;width:100%;height:100%;transition:transform .7s cubic-bezier(.3,1.4,.5,1);transform-style:preserve-3d}
+.flip.open .inner{transform:rotateY(180deg)}
+.flip .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip .front{transform:rotateY(180deg)}
+.flip.shake .inner{animation:shake .5s infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+.back{border-radius:16px;background:repeating-linear-gradient(45deg,#3b2a5c 0 12px,#2f2149 12px 24px);border:6px solid #ffd23f;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:900;font-size:26px;color:#ffd23f;text-shadow:0 3px 0 #000}
+.back small{font-size:12px;color:#fff;opacity:.8;text-shadow:none}
+.tapnote{font-size:13px;color:var(--muted);height:18px}
+.reveal-msg{font-weight:900;font-size:20px;min-height:28px;margin-top:4px}
+/* card */
+.card{position:relative;width:100%;height:100%;border-radius:16px;padding:8px;background:var(--rc);color:#111;
+  box-shadow:0 8px 22px #0008;overflow:hidden;display:flex;flex-direction:column}
+.card .in{flex:1;border-radius:10px;background:#fbf8f2;display:flex;flex-direction:column;overflow:hidden}
+.card .top{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 4px;gap:6px}
+.card .nm{font-weight:900;font-size:14px;line-height:1.1}
+.card .pw{font-weight:900;font-size:12px;white-space:nowrap;color:#b3261e}
+.card .art{margin:0 8px;border-radius:8px;flex:1;min-height:0;position:relative;overflow:hidden;border:2px solid var(--rc)}
+.card .art svg{width:100%;height:100%;display:block}
+.card .line{font-size:10.5px;font-weight:700;padding:4px 8px 0;color:#444;display:flex;justify-content:space-between}
+.card .rar{margin:4px 8px 6px;border-radius:6px;background:var(--rc);color:var(--rt);font-weight:900;font-size:11px;padding:3px 6px;display:flex;justify-content:space-between;align-items:center}
+.card .rar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card .rar span+span{font-size:8px;flex:none;margin-left:4px}
+.card .flav{font-size:10px;font-style:italic;color:#555;padding:0 8px 6px;line-height:1.25;min-height:24px}
+.card.r7{animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{from{box-shadow:0 0 10px #ff8a1f88}to{box-shadow:0 0 28px #ffb347}}
+.card.r8::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.55;
+  background:linear-gradient(115deg,transparent 20%,#ff2d3d 30%,#ffd23f 40%,#3ccf4e 50%,#3b82f6 60%,#a347e8 70%,transparent 80%);
+  background-size:300% 300%;animation:holo 3s linear infinite}
+@keyframes holo{from{background-position:0% 50%}to{background-position:300% 50%}}
+.card.r8{animation:glow8 1.2s ease-in-out infinite alternate}
+@keyframes glow8{from{box-shadow:0 0 12px #ff2d3d99}to{box-shadow:0 0 34px #ff2d3d}}
+/* collection */
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}
+.chip{border:2px solid var(--c);background:transparent;color:var(--text);border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.chip.on{background:var(--c);color:var(--ct)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.slot{position:relative;aspect-ratio:11/16;cursor:pointer}
+.slot.locked .card{filter:grayscale(1) brightness(.25);}
+.slot .cnt{position:absolute;top:-6px;right:-6px;background:#ffd23f;color:#111;border-radius:999px;font-weight:900;font-size:12px;padding:2px 7px;z-index:2;box-shadow:0 2px 4px #0008}
+.slot .q{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900;color:#fff8;z-index:2;pointer-events:none}
+.progress{height:10px;background:#3a3150;border-radius:99px;overflow:hidden;margin:6px 0 14px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,#3ccf4e,#ffd23f,#ff2d3d)}
+/* shop */
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.item{background:var(--panel);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;border:2px solid #362c4b}
+.item .ic{font-size:38px}
+.item h3{margin:0;font-size:17px}
+.item p{margin:0;font-size:13px;color:var(--muted);flex:1}
+.item .price{font-weight:900}
+.notice{background:#2c2440;border-left:4px solid #ffd23f;border-radius:8px;padding:10px 12px;font-size:13px;margin:14px 0;color:#ddd3ef}
+h2{margin:6px 0 10px;font-size:19px}
+table.odds{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);border-radius:12px;overflow:hidden}
+table.odds td,table.odds th{padding:8px 10px;text-align:left;border-bottom:1px solid #342a48}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1px solid #0006}
+/* modal */
+.modal{position:fixed;inset:0;background:#000c;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:20px}
+.modal.on{display:flex}
+.modal .big{width:min(78vw,300px);aspect-ratio:11/16}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#ffd23f;color:#111;font-weight:800;padding:10px 16px;border-radius:12px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.flash{position:fixed;inset:0;pointer-events:none;z-index:15;opacity:0}
+.flash.go{animation:flash .9s ease-out}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+footer{font-size:11px;color:#7d7192;text-align:center;margin:26px 0 8px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fugg <span>Pulls</span></h1>
+  <div class="pill" id="hdrPulls">🎴 3</div>
+  <div class="pill" id="hdrCoins">🪙 0</div>
+</header>
+
+<main>
+  <!-- PULL -->
+  <section class="view on" id="v-pull">
+    <div class="pull-hero">
+      <div class="pull-count">Free pulls today: <b id="freeLeft">3</b>/3 &nbsp;·&nbsp; Bonus pulls: <b id="bonusLeft">0</b></div>
+      <div class="stage" id="stage"></div>
+      <div class="reveal-msg" id="revealMsg"></div>
+      <div class="tapnote" id="tapNote"></div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px">
+        <button class="btn" id="pullBtn">PULL A CARD</button>
+        <button class="btn alt" id="toShopBtn">Get more pulls</button>
+      </div>
+      <div class="muted" style="font-size:13px;margin-top:12px" id="resetIn"></div>
+    </div>
+    <h2 style="margin-top:20px">Pull odds</h2>
+    <table class="odds" id="oddsTable"></table>
+  </section>
+
+  <!-- COLLECTION -->
+  <section class="view" id="v-col">
+    <h2>Your collection</h2>
+    <div class="muted" id="colStats"></div>
+    <div class="progress"><i id="colBar" style="width:0"></i></div>
+    <div class="toolbar" id="filters"></div>
+    <div class="toolbar">
+      <label class="muted" style="font-size:13px"><input type="checkbox" id="ownedOnly"> Owned only</label>
+      <button class="btn alt" style="padding:7px 12px;font-size:13px;margin-left:auto" id="scrapAllBtn">Scrap all extra copies</button>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <!-- SHOP -->
+  <section class="view" id="v-shop">
+    <h2>Crate shop</h2>
+    <div class="muted" style="font-size:14px;margin-bottom:10px">Spend Fugg Coins on crates. Earn coins by scrapping duplicate cards.</div>
+    <div class="shop" id="crateShop"></div>
+    <h2 style="margin-top:22px">Get Fugg Coins</h2>
+    <div class="notice">Demo mode: these buttons add coins for free and no real money is charged. Taking real payments needs a payment provider and a server.</div>
+    <div class="shop" id="coinShop"></div>
+  </section>
+
+  <footer>Fan-made card game. Not affiliated with or endorsed by ZURU or Spin Master.<br>Fuggler and character names belong to their owners. Card art is original and drawn by the app.</footer>
+</main>
+
+<nav>
+  <button class="on" data-v="pull"><b>🎴</b>Pull</button>
+  <button data-v="col"><b>📚</b>Collection</button>
+  <button data-v="shop"><b>🛒</b>Shop</button>
+</nav>
+
+<div class="modal" id="modal"><div class="big" id="modalCard"></div><div id="modalInfo" class="center"></div>
+  <div style="display:flex;gap:10px"><button class="btn alt" id="scrapOne">Scrap 1 copy</button><button class="btn" id="closeModal">Close</button></div></div>
+<div class="flash" id="flash"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- Rarities ----------
+const RARITIES = [
+  null,
+  {n:"Junk / Inferior", c:"#5b5b5b", t:"#fff", w:30,  coin:1,   pw:[5,15]},
+  {n:"Common",          c:"#f2f2f2", t:"#111", w:25,  coin:2,   pw:[15,30]},
+  {n:"Uncommon",        c:"#3ccf4e", t:"#08240d", w:18, coin:4,  pw:[30,50]},
+  {n:"Rare",            c:"#3b82f6", t:"#fff", w:12,  coin:8,   pw:[50,75]},
+  {n:"Very Rare",       c:"#4f46e5", t:"#fff", w:7,   coin:15,  pw:[75,100]},
+  {n:"Epic",            c:"#a347e8", t:"#fff", w:4.5, coin:30,  pw:[100,140]},
+  {n:"Legendary",       c:"#ff8a1f", t:"#2a1200", w:2.5,coin:60,  pw:[140,190]},
+  {n:"Mythic",          c:"#ff2d3d", t:"#fff", w:1,   coin:150, pw:[190,250]},
+];
+
+// ---------- Product lines (price decides rarity) ----------
+const LINES = {
+  key:  {r:1, label:"Keyring Clip",            price:"~$6"},
+  baby: {r:2, label:"Baby Fugg",               price:"~$10"},
+  nine: {r:3, label:"9\" Funny Ugly Monster",   price:"~$15"},
+  food: {r:4, label:"9\" Fuggalicious Food",    price:"~$20"},
+  spec: {r:4, label:"9\" Special Edition",      price:"~$20"},
+  twel: {r:5, label:"12\" Fuggler",             price:"~$25"},
+  bigg: {r:6, label:"Bigg Fugg 18\"",           price:"~$40"},
+  nugg: {r:6, label:"Bigg Fugg Nuggets 18\"",   price:"~$45"},
+  gold: {r:7, label:"Gold Fugg",                price:"~$50"},
+  myth: {r:8, label:"Chase / Ultra Rare",       price:"$75+"},
+};
+
+// [name, variant, line, food emoji]
+const RAW = [
+  // Junk – keyring clips
+  ["Wrinkle McStinkles","","key"],["Gaptooth McGoo","","key"],["Squidge","","key"],["Chum Chum","","key"],
+  ["Grin Grin","","key"],["Munch Munch","","key"],["Mr Buttons","","key"],["Cheezee","","key"],
+  // Common – Baby Fugg
+  ["Grin Grin","","baby"],["Indecisive Monster","","baby"],["Teddy Bear Nightmare","","baby"],["Oogah Boogah","","baby"],
+  ["Squidge","","baby"],["Count Underoo McGoo","Pink","baby"],["Stinkface","Leopard","baby"],["Clawey","","baby"],
+  ["Gabby Gibbler","","baby"],["Cheeky Chonky","","baby"],
+  // Uncommon – 9"
+  ["Gaptooth McGoo","Light Blue","nine"],["Gaptooth McGoo","Grey","nine"],["Wide Eyed Weirdo","","nine"],["Annoyed Alien","","nine"],
+  ["Winged Bat","","nine"],["Captain Cardiac","","nine"],["Clawey","","nine"],["Mr Buttons","","nine"],
+  ["Sasquoosh","","nine"],["Munch Munch","","nine"],["Wrinkle McStinkles","","nine"],["Fleeting Fartlet","","nine"],
+  ["Greazee","","nine"],["Gunky Goober","","nine"],["Rhymer McSlimer","","nine"],["Chum Chum","","nine"],
+  // Rare – food + special editions
+  ["Dernut","","food","🍩"],["Sashimmay","","food","🍣"],["Sloppy Scoops","","food","🍦"],["Spicey Slicey","","food","🍕"],
+  ["Tina Weina","","food","🌭"],["Urga Burga","","food","🍔"],["Wacko Taco","","food","🌮"],
+  ["Rabid Rabbit","Day Spa","spec"],["Rabid Rabbit","Nipple Fuggs","spec"],["Gaptooth McGoo","Leopard","spec"],["Reek-O","","spec"],
+  // Very Rare – 12"
+  ["Lord Long Ears","","twel"],["Cod Father","","twel"],["Cheeky Chonky","","twel"],["Sickening Sloth","","twel"],
+  ["Oogah Boogah","","twel"],["Wide Eyed Weirdo","","twel"],
+  // Epic – Bigg Fugg 18"
+  ["Sir-Splodge-A-Lot","","bigg"],["Cod Father","","bigg"],["Grumpy Grumps","","bigg"],["Oogah Boogah","Pastel","bigg"],
+  ["Chuckles","","bigg"],["Annoyed Alien","","bigg"],["Sickening Sloth","","bigg"],
+  ["Ronald","","nugg"],["Dunkie","","nugg"],["Grinny Gary","","nugg"],["Nuggles","","nugg"],
+  // Legendary – Gold
+  ["Mr Needles","Gold","gold"],["Shameless Goof","Gold","gold"],["Gaptooth McGoo","Gold","gold"],
+  ["Captain Cardiac","Gold","gold"],["Squidge","Gold","gold"],
+  // Mythic – chase & ultra rare
+  ["Lord Long Ears","Gold Ultra Rare","myth"],["Teddy Bear Nightmare","Gold Ultra Rare","myth"],
+  ["Rabid Rabbit","Gold Metallic","myth"],["Reek-O","Gold Metallic","myth"],
+  ["Mr Buttons","Glow-in-the-Dark Chase","myth"],["Grin Grin","Golden Button Chase","myth"],
+];
+
+const FLAVOR = [
+  "Smells faintly of old socks.","Its teeth are suspiciously human.","Sleeps with one eye open. The other one too.",
+  "Do not feed after midnight. Or before.","Loves hugs. Hugs do not love it back.","Found under your bed. Refuses to leave.",
+  "Has never brushed. Not once.","Grins at you from across the room.","Allergic to being cute.","Makes noises when nobody's looking.",
+  "Collects lost buttons and lost dreams.","Its mum thinks it's beautiful.","Will trade you for a sandwich.","Stitched together with spite."
+];
+
+// ---------- Helpers ----------
+function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+
+const CARDS = RAW.map((r,i)=>{
+  const [name,variant,lineKey,food]=r; const L=LINES[lineKey]; const R=RARITIES[L.r];
+  const id = (name+"|"+variant+"|"+lineKey).toLowerCase().replace(/[^a-z0-9|]+/g,"-");
+  const rnd=rng(hash(id)); const power=Math.round(R.pw[0]+rnd()*(R.pw[1]-R.pw[0]));
+  return {id,no:i+1,name,variant,line:lineKey,lineLabel:L.label,price:L.price,r:L.r,food,power,flav:FLAVOR[hash(id+"f")%FLAVOR.length]};
+});
+const BY_ID = Object.fromEntries(CARDS.map(c=>[c.id,c]));
+
+// ---------- Original monster art ----------
+const PALETTE=["#e8b04a","#7fc8a9","#d9776b","#9b8fd6","#e6c7a1","#88b04b","#c97bb6","#6fa8dc","#c8a26b","#a3c4bc","#e39b5f","#b5a0e0","#d4d07a","#8fbf9f"];
+function monsterSVG(card){
+  const r=rng(hash(card.name)); const v=card.variant.toLowerCase();
+  let body=PALETTE[Math.floor(r()*PALETTE.length)];
+  let belly=PALETTE[Math.floor(r()*PALETTE.length)];
+  if(v.includes("light blue"))body="#9fd3ef"; if(v.includes("grey"))body="#9a9a9a"; if(v.includes("pink"))body="#f0a3c4";
+  if(v.includes("pastel")){body="#cdb4f0";belly="#fbe2ef"}
+  const gold=v.includes("gold")||v.includes("golden"); if(gold){body="url(#gold)";belly="#fff1b8"}
+  const glow=v.includes("glow"); if(glow){body="#b8ff6a";belly="#eaffc9"}
+  const leopard=v.includes("leopard");
+  const sky=["#fff3d6","#e3f1ff","#f3e8ff","#e6ffe9","#ffe6e6"][Math.floor(r()*5)];
+  const bg=glow?"#10261a":(card.r>=7?"#2a1a05":sky);
+  const uid=card.id.replace(/[^a-z0-9]/g,"");
+  const ear=Math.floor(r()*4); const bw=62+r()*14, bh=70+r()*10;
+  let s=`<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><defs>
+  <filter id="fur${uid}"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="${hash(card.name)%99}"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset=".45" stop-color="#e8b923"/><stop offset=".7" stop-color="#b8860b"/><stop offset="1" stop-color="#ffe680"/></linearGradient>
+  <radialGradient id="bg${uid}"><stop offset="0" stop-color="${card.r>=7?'#ffcf5a':'#ffffff'}" stop-opacity=".9"/><stop offset="1" stop-color="${bg}"/></radialGradient>
+  </defs><rect width="200" height="200" fill="url(#bg${uid})"/>`;
+  if(card.r>=7){for(let i=0;i<12;i++){const a=i*30*Math.PI/180;s+=`<path d="M100 105 L${100+Math.cos(a)*160} ${105+Math.sin(a)*160} L${100+Math.cos(a+.2)*160} ${105+Math.sin(a+.2)*160}Z" fill="#fff" opacity=".12"/>`}}
+  s+=`<g filter="url(#fur${uid})">`;
+  // ears / horns
+  if(ear===0) s+=`<ellipse cx="${100-bw*.6}" cy="40" rx="12" ry="30" fill="${body}" transform="rotate(-20 ${100-bw*.6} 40)"/><ellipse cx="${100+bw*.6}" cy="40" rx="12" ry="30" fill="${body}" transform="rotate(20 ${100+bw*.6} 40)"/>`;
+  if(ear===1) s+=`<circle cx="${100-bw*.75}" cy="62" r="16" fill="${body}"/><circle cx="${100+bw*.75}" cy="62" r="16" fill="${body}"/>`;
+  if(card.name.includes("Long Ears")||card.name.includes("Rabbit")) s+=`<ellipse cx="72" cy="22" rx="11" ry="42" fill="${body}" transform="rotate(-12 72 22)"/><ellipse cx="128" cy="22" rx="11" ry="42" fill="${body}" transform="rotate(12 128 22)"/>`;
+  if(card.name.includes("Bat")) s+=`<path d="M40 110 L2 70 L18 120 L4 150 L45 135Z" fill="#4a3b5c"/><path d="M160 110 L198 70 L182 120 L196 150 L155 135Z" fill="#4a3b5c"/>`;
+  s+=`<ellipse cx="100" cy="112" rx="${bw}" ry="${bh}" fill="${body}"/>`;
+  s+=`<ellipse cx="100" cy="150" rx="${bw*.6}" ry="${bh*.42}" fill="${belly}" opacity=".85"/>`;
+  s+=`</g>`;
+  if(ear===2) s+=`<path d="M78 52 L70 20 L90 46Z M122 52 L130 20 L110 46Z" fill="#f4ecd8" stroke="#0003"/>`;
+  if(ear===3) s+=`<path d="M100 44 q-6 -22 6 -30 q-2 14 4 28Z" fill="${body}"/>`;
+  if(leopard){for(let i=0;i<14;i++){const x=55+r()*90,y=60+r()*100;s+=`<ellipse cx="${x}" cy="${y}" rx="6" ry="4" fill="none" stroke="#3a2510" stroke-width="2.5" opacity=".7"/>`}}
+  // eyes – mismatched
+  const e1=10+r()*10, e2=7+r()*14, ex=22+r()*8, ey=88+r()*10;
+  const lid=r()<.5;
+  s+=`<circle cx="${100-ex}" cy="${ey}" r="${e1}" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="${100+ex}" cy="${ey-4+r()*8}" r="${e2}" fill="#fff" stroke="#222" stroke-width="2"/>`;
+  const p1=e1*.42,p2=e2*.42;
+  s+=`<circle cx="${100-ex+(r()*6-3)}" cy="${ey+(r()*4-2)}" r="${p1}" fill="#1a1a1a"/><circle cx="${100+ex+(r()*6-3)}" cy="${ey}" r="${p2}" fill="#1a1a1a"/>`;
+  s+=`<circle cx="${100-ex-p1*.3}" cy="${ey-p1*.4}" r="${p1*.3}" fill="#fff"/>`;
+  if(lid) s+=`<path d="M${100-ex-e1-1} ${ey-2} A ${e1+1} ${e1+1} 0 0 1 ${100-ex+e1+1} ${ey-2}Z" fill="${body}" stroke="#222" stroke-width="2"/>`;
+  if(card.name.includes("Buttons")) s+=`<circle cx="${100+ex}" cy="${ey}" r="${e2}" fill="#d24a4a" stroke="#222" stroke-width="2"/><circle cx="${100+ex-3}" cy="${ey-3}" r="2" fill="#222"/><circle cx="${100+ex+3}" cy="${ey+3}" r="2" fill="#222"/>`;
+  // mouth with human teeth
+  const mw=34+r()*22, my=130+r()*8, mh=14+r()*10;
+  s+=`<path d="M${100-mw} ${my} Q100 ${my+mh*2.2} ${100+mw} ${my} Q100 ${my+mh*.6} ${100-mw} ${my}Z" fill="#5a1520" stroke="#222" stroke-width="2"/>`;
+  const teeth=5+Math.floor(r()*4); const tw=(mw*1.7)/teeth; const gap=card.name.includes("Gaptooth")?Math.floor(teeth/2):-1;
+  for(let i=0;i<teeth;i++){ if(i===gap) continue;
+    const tx=100-mw*.85+i*tw; const crooked=(r()*4-2);
+    s+=`<rect x="${tx+1}" y="${my+mh*.18}" width="${tw-2}" height="${9+r()*4}" rx="3" fill="${gold?'#ffe680':'#fffdf2'}" stroke="#777" stroke-width="1" transform="rotate(${crooked} ${tx+tw/2} ${my+5})"/>`;}
+  // stitching
+  s+=`<path d="M${100-bw*.5} ${68} l6 4 m-3 -6 l0 10" stroke="#0005" stroke-width="2" fill="none"/>`;
+  if(card.food) s+=`<text x="168" y="186" font-size="34" text-anchor="middle">${card.food}</text>`;
+  if(glow) s+=`<rect width="200" height="200" fill="#b8ff6a" opacity=".12"/>`;
+  return s+`</svg>`;
+}
+
+function cardHTML(c){
+  const R=RARITIES[c.r];
+  const pips="◆".repeat(c.r)+"◇".repeat(8-c.r);
+  const title=c.variant?`${c.name} <span style="font-weight:700;font-size:11px;color:#666">(${c.variant})</span>`:c.name;
+  return `<div class="card r${c.r}" style="--rc:${R.c};--rt:${R.t}"><div class="in">
+    <div class="top"><div class="nm">${title}</div><div class="pw">⚡${c.power}</div></div>
+    <div class="art">${monsterSVG(c)}</div>
+    <div class="line"><span>${c.lineLabel}</span><span>${c.price}</span></div>
+    <div class="rar"><span>${R.n.toUpperCase()}</span><span style="letter-spacing:-1px">${pips}</span></div>
+    <div class="flav">${c.flav} <span style="float:right;font-style:normal;color:#999">#${String(c.no).padStart(3,"0")}/${CARDS.length}</span></div>
+  </div></div>`;
+}
+
+// ---------- State ----------
+const KEY="fuggPulls.v1";
+let S=JSON.parse(localStorage.getItem(KEY)||"null")||{day:"",free:3,bonus:0,coins:50,owned:{},total:0};
+function today(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function checkDay(){ if(S.day!==today()){S.day=today();S.free=3;save()} }
+checkDay();
+
+// ---------- Pulling ----------
+function rollRarity(min=1){
+  const pool=RARITIES.map((R,i)=>i>=min&&R?{i,w:R.w}:null).filter(Boolean);
+  const tot=pool.reduce((a,b)=>a+b.w,0); let x=Math.random()*tot;
+  for(const p of pool){if((x-=p.w)<0)return p.i} return pool[pool.length-1].i;
+}
+function rollCard(min=1){const r=rollRarity(min);const opts=CARDS.filter(c=>c.r===r);return opts[Math.floor(Math.random()*opts.length)]}
+function grant(c){S.owned[c.id]=(S.owned[c.id]||0)+1;S.total++}
+
+let busy=false;
+function doPulls(cards){
+  busy=true; const stage=$("#stage"); stage.innerHTML=""; $("#revealMsg").textContent="";
+  cards.forEach(grant); save(); refresh();
+  let opened=0;
+  cards.forEach((c,i)=>{
+    const f=document.createElement("div"); f.className="flip shake";
+    if(cards.length>1){f.style.width="160px";f.style.height="233px"}
+    f.innerHTML=`<div class="inner"><div class="face back">FUGG<br>PULLS<small>tap to open</small></div><div class="face front">${cardHTML(c)}</div></div>`;
+    f.onclick=()=>{ if(f.classList.contains("open"))return; f.classList.remove("shake"); f.classList.add("open"); opened++;
+      const R=RARITIES[c.r]; const fl=$("#flash"); fl.style.background=R.c; fl.classList.remove("go"); void fl.offsetWidth; if(c.r>=4)fl.classList.add("go");
+      const dupe=S.owned[c.id]>1;
+      $("#revealMsg").innerHTML=`<span style="color:${R.c==="#f2f2f2"?"#fff":R.c}">${R.n}!</span> ${c.name}${dupe?' <span class="muted" style="font-size:14px">(duplicate)</span>':' <span style="color:#ffd23f;font-size:14px">NEW!</span>'}`;
+      if(opened===cards.length){busy=false;$("#tapNote").textContent="";refresh()}
+    };
+    stage.appendChild(f);
+  });
+  $("#tapNote").textContent=cards.length>1?"Tap each card to open it":"Tap the card to open it";
+}
+function usePull(){
+  checkDay(); if(busy)return;
+  if(S.free>0)S.free--; else if(S.bonus>0)S.bonus--; else {toast("Out of pulls! Come back tomorrow or grab a crate.");return}
+  doPulls([rollCard()]);
+}
+
+// ---------- Shop ----------
+const CRATES=[
+  {ic:"📦",n:"Single Pull",d:"One extra pull, normal odds.",cost:20,go:()=>{S.bonus+=1;save();refresh();toast("+1 bonus pull")}},
+  {ic:"🎁",n:"Pull Bundle",d:"Five extra pulls to use any time.",cost:90,go:()=>{S.bonus+=5;save();refresh();toast("+5 bonus pulls")}},
+  {ic:"💎",n:"Premium Crate",d:"Opens 3 cards right now. Every card is Rare or better.",cost:150,go:()=>{show("pull");doPulls([rollCard(4),rollCard(4),rollCard(4)])}},
+  {ic:"🔥",n:"Fugg Vault Crate",d:"Opens 1 card right now. Epic, Legendary or Mythic guaranteed.",cost:400,go:()=>{show("pull");doPulls([rollCard(6)])}},
+];
+const COINS=[{ic:"🪙",n:"Pouch of Coins",amt:100,p:"$0.99"},{ic:"💰",n:"Sack of Coins",amt:550,p:"$4.99"},{ic:"🏦",n:"Vault of Coins",amt:1200,p:"$9.99"}];
+
+function buildShop(){
+  $("#crateShop").innerHTML=CRATES.map((c,i)=>`<div class="item"><div class="ic">${c.ic}</div><h3>${c.n}</h3><p>${c.d}</p>
+    <button class="btn" data-crate="${i}">🪙 ${c.cost}</button></div>`).join("");
+  $("#coinShop").innerHTML=COINS.map((c,i)=>`<div class="item"><div class="ic">${c.ic}</div><h3>${c.n}</h3><p>${c.amt} Fugg Coins <span class="muted">(${c.p} in a real store)</span></p>
+    <button class="btn alt" data-coin="${i}">Add ${c.amt} coins (demo)</button></div>`).join("");
+  $$("[data-crate]").forEach(b=>b.onclick=()=>{const c=CRATES[b.dataset.crate]; if(busy)return toast("Open your cards first");
+    if(S.coins<c.cost)return toast(`Need ${c.cost-S.coins} more coins`); S.coins-=c.cost; save(); c.go(); refresh()});
+  $$("[data-coin]").forEach(b=>b.onclick=()=>{const c=COINS[b.dataset.coin];S.coins+=c.amt;save();refresh();toast(`+${c.amt} Fugg Coins`)});
+}
+
+// ---------- Collection ----------
+let filter=0;
+function buildFilters(){
+  const chips=[`<button class="chip on" style="--c:#ffd23f;--ct:#111" data-f="0">All</button>`]
+    .concat(RARITIES.slice(1).map((R,i)=>`<button class="chip" style="--c:${R.c};--ct:${R.t}" data-f="${i+1}">${R.n}</button>`));
+  $("#filters").innerHTML=chips.join("");
+  $$("[data-f]").forEach(b=>b.onclick=()=>{filter=+b.dataset.f;$$("[data-f]").forEach(x=>x.classList.toggle("on",x===b));renderGrid()});
+}
+function renderGrid(){
+  const only=$("#ownedOnly").checked;
+  const list=CARDS.filter(c=>(!filter||c.r===filter)&&(!only||S.owned[c.id]));
+  $("#grid").innerHTML=list.map(c=>{const n=S.owned[c.id]||0;
+    return `<div class="slot ${n?"":"locked"}" data-id="${c.id}">${n>1?`<div class="cnt">×${n}</div>`:""}${n?"":'<div class="q">?</div>'}${cardHTML(c)}</div>`}).join("")
+    || `<div class="muted">No cards here yet. Go pull some!</div>`;
+  $$(".slot").forEach(el=>el.onclick=()=>openModal(el.dataset.id));
+}
+let modalId=null;
+function openModal(id){
+  const c=BY_ID[id], n=S.owned[id]||0; modalId=id;
+  if(!n){toast(`Not found yet: ${RARITIES[c.r].n} card`);return}
+  $("#modalCard").innerHTML=cardHTML(c);
+  $("#modalInfo").innerHTML=`You own <b>${n}</b> · Scrap value <b>🪙 ${RARITIES[c.r].coin}</b>`;
+  $("#scrapOne").disabled=n<2; $("#scrapOne").textContent=n<2?"Need a duplicate to scrap":"Scrap 1 copy";
+  $("#modal").classList.add("on");
+}
+$("#closeModal").onclick=()=>$("#modal").classList.remove("on");
+$("#modal").onclick=e=>{if(e.target.id==="modal")$("#modal").classList.remove("on")};
+$("#scrapOne").onclick=()=>{const c=BY_ID[modalId]; if((S.owned[modalId]||0)<2)return;
+  S.owned[modalId]--; S.coins+=RARITIES[c.r].coin; save(); refresh(); openModal(modalId); toast(`+${RARITIES[c.r].coin} coins`)};
+$("#scrapAllBtn").onclick=()=>{let got=0,n=0;for(const id in S.owned){const extra=S.owned[id]-1;if(extra>0){got+=extra*RARITIES[BY_ID[id].r].coin;n+=extra;S.owned[id]=1}}
+  if(!n)return toast("No duplicates to scrap"); S.coins+=got; save(); refresh(); toast(`Scrapped ${n} cards for ${got} coins`)};
+$("#ownedOnly").onchange=renderGrid;
+
+// ---------- UI ----------
+function $(q){return document.querySelector(q)} function $$(q){return [...document.querySelectorAll(q)]}
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2200)}
+function show(v){$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v==="col")renderGrid();window.scrollTo(0,0)}
+$$("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+$("#pullBtn").onclick=usePull; $("#toShopBtn").onclick=()=>show("shop");
+
+function refresh(){
+  checkDay();
+  $("#freeLeft").textContent=S.free; $("#bonusLeft").textContent=S.bonus;
+  $("#hdrPulls").textContent=`🎴 ${S.free+S.bonus}`; $("#hdrCoins").textContent=`🪙 ${S.coins}`;
+  $("#pullBtn").disabled=busy||(S.free+S.bonus===0);
+  $("#pullBtn").textContent=S.free>0?"PULL A CARD (FREE)":S.bonus>0?"PULL A CARD (BONUS)":"NO PULLS LEFT";
+  const own=CARDS.filter(c=>S.owned[c.id]).length;
+  $("#colStats").textContent=`${own} / ${CARDS.length} different cards found · ${S.total} cards pulled in total`;
+  $("#colBar").style.width=(own/CARDS.length*100)+"%";
+  if($("#v-col").classList.contains("on"))renderGrid();
+}
+function tick(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);const s=Math.floor((m-n)/1000);
+  $("#resetIn").textContent=`Free pulls reset in ${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${s%60}s`;
+  if(S.day!==today())refresh()}
+function buildOdds(){
+  const tot=RARITIES.slice(1).reduce((a,R)=>a+R.w,0);
+  $("#oddsTable").innerHTML=`<tr><th>#</th><th>Rarity</th><th>Chance</th><th>Products</th><th>Cards</th></tr>`+
+    RARITIES.slice(1).map((R,i)=>{const r=i+1;const lines=[...new Set(CARDS.filter(c=>c.r===r).map(c=>c.lineLabel))].join(", ");
+    return `<tr><td>${r}</td><td><span class="sw" style="background:${R.c}"></span>${R.n}</td><td>${(R.w/tot*100).toFixed(1)}%</td><td class="muted">${lines}</td><td>${CARDS.filter(c=>c.r===r).length}</td></tr>`}).join("");
+}
+// initial stage
+$("#stage").innerHTML=`<div class="flip shake"><div class="inner"><div class="face back">FUGG<br>PULLS<small>3 free pulls every day</small></div></div></div>`;
+$("#stage .flip").onclick=usePull;
+buildShop(); buildFilters(); buildOdds(); refresh(); tick(); setInterval(tick,1000);
+</script>
+</body>
+</html>
